@@ -317,8 +317,10 @@ namespace HydraTorrent.Services.Downloads
             long done = files.Sum(f => f.DoneBytes);
             long rate = e.RunTask != null ? e.Rate.BytesPerSecond : 0;
 
+            // Never report 1.0 until the entry is finalized: the last file may still be an open
+            // .part, and consumers (monitor, setup) treat Progress >= 1 as "complete".
             double progress = e.Completed ? 1.0
-                : total.HasValue && total.Value > 0 ? Math.Min(1.0, done / (double)total.Value)
+                : total.HasValue && total.Value > 0 ? Math.Min(0.999, done / (double)total.Value)
                 : 0;
 
             var state = e.State;
