@@ -1,5 +1,8 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Linq;
 using HydraTorrent.Models;
+using Newtonsoft.Json;
 
 namespace HydraTorrent.Models
 {
@@ -21,6 +24,49 @@ namespace HydraTorrent.Models
         public string TorrentHash { get; set; }
         public DateTime? UploadDate { get; set; }
         public long SizeBytes { get; set; }
+
+        /// <summary>
+        /// Every link the source lists for this release: magnets and direct/hoster links.
+        /// </summary>
+        public List<string> Uris { get; set; } = new List<string>();
+
+        /// <summary>
+        /// The links actually being downloaded (one magnet, or all parts on one hoster).
+        /// Empty for entries created before direct downloads existed; <see cref="Magnet"/> is used then.
+        /// </summary>
+        public List<string> DownloadUris { get; set; } = new List<string>();
+
+        /// <summary>"Torrent" or "Direct" (the option picked at install time).</summary>
+        public string ChosenMethod { get; set; }
+
+        /// <summary>Version parsed from the title ("v1.2.3 · Build 456"), for display.</summary>
+        public string Version { get; set; }
+
+        [JsonIgnore]
+        public ReleaseVersion VersionInfo => _versionInfo ?? (_versionInfo = ReleaseVersion.Parse(Name));
+        private ReleaseVersion _versionInfo;
+
+        [JsonIgnore]
+        public string BaseTitle => _baseTitle ?? (_baseTitle = ReleaseVersion.GetBaseTitle(Name));
+        private string _baseTitle;
+
+        /// <summary>"Torrent", "Direct" or "Torrent + Direct" (results list column).</summary>
+        [JsonIgnore]
+        public string LinkTypes => DownloadOption.DescribeLinkTypes(AllUris);
+
+        /// <summary><see cref="Uris"/>, falling back to the legacy single <see cref="Magnet"/>.</summary>
+        [JsonIgnore]
+        public IEnumerable<string> AllUris =>
+            Uris != null && Uris.Count > 0
+                ? Uris
+                : (string.IsNullOrEmpty(Magnet) ? Enumerable.Empty<string>() : new[] { Magnet });
+
+        /// <summary>Links to hand to the download engine for this entry.</summary>
+        [JsonIgnore]
+        public List<string> EffectiveDownloadUris =>
+            DownloadUris != null && DownloadUris.Count > 0
+                ? DownloadUris
+                : (string.IsNullOrEmpty(Magnet) ? new List<string>() : new List<string> { Magnet });
 
         /// <summary>
         /// Тип раздачи (определяется по названию при поиске)
@@ -85,7 +131,7 @@ namespace HydraTorrent.Models
         public double SeedRatio { get; set; }
 
         /// <summary>
-        /// Удалён ли торрент из qBittorrent (файлы сохранены)
+        /// Удалён ли торрент из клиента загрузок (файлы сохранены)
         /// </summary>
         public bool IsRemovedFromClient { get; set; } = false;
 

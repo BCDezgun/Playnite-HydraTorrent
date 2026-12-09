@@ -1,3 +1,4 @@
+using HydraTorrent.Services.Downloads.Hosters;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -48,6 +49,11 @@ namespace HydraTorrent.Models
             return result;
         }
 
+        /// <summary>A link the plugin can download: a magnet, or an http(s) link on a supported host.</summary>
+        public static bool IsUsableUri(string uri) =>
+            !string.IsNullOrWhiteSpace(uri) &&
+            (uri.TrimStart().StartsWith("magnet:", StringComparison.OrdinalIgnoreCase) || HosterResolver.IsDownloadable(uri));
+
         private static bool ValidateItem(HydraRepack item, List<string> errors)
         {
             var itemErrors = new List<string>();
@@ -57,8 +63,8 @@ namespace HydraTorrent.Models
 
             if (item.Uris == null || !item.Uris.Any())
                 itemErrors.Add("Отсутствует 'uris'");
-            else if (!item.Uris.Any(u => u.StartsWith("magnet:")))
-                itemErrors.Add("Нет magnet-ссылок в 'uris'");
+            else if (!item.Uris.Any(IsUsableUri))
+                itemErrors.Add("Нет поддерживаемых ссылок (magnet / прямые) в 'uris'");
 
             if (itemErrors.Count > 0)
             {
