@@ -59,14 +59,22 @@ namespace HydraTorrent.Views
             // "Action, Adventure, RPG · 2022 · Very Positive · 91%": the game's genres, or its top tags
             // when it has none of the main genres.
             var parts = new List<string>();
-            IEnumerable<int> ids = entry.TagIds;
-            if (genreIds != null && genreIds.Count > 0 && entry.TagIds.Any(genreIds.Contains))
-                ids = entry.TagIds.Where(genreIds.Contains);
-            var genres = ids
-                .Select(id => tags != null && tags.TryGetValue(id, out var n) ? n : null)
-                .Where(n => n != null)
-                .Take(3)
-                .ToList();
+            List<string> genres;
+            if (entry.Genres != null && entry.Genres.Count > 0)
+            {
+                genres = entry.Genres.Take(3).ToList();   // Hydra gives genre names directly
+            }
+            else
+            {
+                IEnumerable<int> ids = entry.TagIds;
+                if (genreIds != null && genreIds.Count > 0 && entry.TagIds.Any(genreIds.Contains))
+                    ids = entry.TagIds.Where(genreIds.Contains);
+                genres = ids
+                    .Select(id => tags != null && tags.TryGetValue(id, out var n) ? n : null)
+                    .Where(n => n != null)
+                    .Take(3)
+                    .ToList();
+            }
             if (genres.Count > 0) parts.Add(string.Join(", ", genres));
             if (entry.Year.HasValue) parts.Add(entry.Year.Value.ToString());
             if (!string.IsNullOrEmpty(entry.ReviewSummary)) parts.Add(entry.ReviewSummary);
@@ -146,8 +154,7 @@ namespace HydraTorrent.Views
     {
         public string Title { get; }
         public Brush Dot { get; }
-        public string Hint { get; }
-        /// <summary>Only one option at a time (Steam takes a single developer).</summary>
+        /// <summary>Only one option at a time.</summary>
         public bool SingleSelect { get; }
 
         private List<FilterOption> _options = new List<FilterOption>();
@@ -160,12 +167,11 @@ namespace HydraTorrent.Views
         public event Action Changed;
         private bool _silent;
 
-        public FilterSection(string title, Color dot, bool singleSelect = false, string hint = null)
+        public FilterSection(string title, Color dot, bool singleSelect = false)
         {
             Title = title;
             Dot = new SolidColorBrush(dot);
             SingleSelect = singleSelect;
-            Hint = hint;
             SetOptions(Enumerable.Empty<FilterOption>());
         }
 
@@ -265,15 +271,17 @@ namespace HydraTorrent.Views
     }
 
     /// <summary>
-    /// Hydra-style catalogue: browse Steam's games (popular, newest, top rated, by name), filter by
-    /// genre and release year, and see which of the configured sources have a release of each game.
-    /// Clicking a game searches the sources for it.
+    /// Hydra-style catalogue: browse games (popular, newest, top rated, by name) from Hydra's catalogue
+    /// database, filter by genre, tag, developer, publisher, release year and download source, and see
+    /// which of the configured sources have a release of each game. Falls back to Steam's store search
+    /// when Hydra's API can't be reached. Clicking a game searches the sources for it.
     /// </summary>
     public partial class CatalogueView : UserControl
     {
         private const int MinNewItemsPerLoad = 20;
         private const int MaxPagesPerLoad = 8;   // when filters hide most of a page, keep paging up to this
 
+        private readonly HydraCatalogueService _hydra = new HydraCatalogueService();
         private readonly SteamCatalogueService _steam = new SteamCatalogueService();
         private readonly ObservableCollection<CatalogueGameItem> _items = new ObservableCollection<CatalogueGameItem>();
         private readonly HashSet<int> _shownAppIds = new HashSet<int>();
@@ -283,11 +291,8 @@ namespace HydraTorrent.Views
         private readonly FilterSection _tagsSection;
         private readonly FilterSection _sourcesSection;
         private readonly FilterSection _developers;
+        private readonly FilterSection _publishers;
         private readonly HashSet<int> _genreIds = new HashSet<int>();
-
-        // How many browsed games each developer made; the developer list is ordered by it.
-        private readonly Dictionary<string, int> _developerCounts = new Dictionary<string, int>(StringComparer.Ordinal);
-        private readonly HashSet<int> _developerAppIds = new HashSet<int>();
 
         private ScraperService _scrapers;
         private Action<string> _openInSearch;
@@ -303,6 +308,7 @@ namespace HydraTorrent.Views
         private bool _loading;
         private bool _initialized;
         private bool _suppressFilterEvents;
+        private bool _useSteam;   // this listing comes from Steam because Hydra's API failed
 
         private readonly DispatcherTimer _reloadDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
 
@@ -315,12 +321,12 @@ namespace HydraTorrent.Views
             _genres = new FilterSection(ResourceProvider.GetString("LOC_HydraTorrent_CatalogueGenres"), Color.FromRgb(0x5B, 0x8D, 0xEF));
             _tagsSection = new FilterSection(ResourceProvider.GetString("LOC_HydraTorrent_CatalogueTags"), Color.FromRgb(0x2E, 0xCC, 0x71));
             _sourcesSection = new FilterSection(ResourceProvider.GetString("LOC_HydraTorrent_CatalogueSources"), Color.FromRgb(0xE6, 0x7E, 0x22));
-            _developers = new FilterSection(ResourceProvider.GetString("LOC_HydraTorrent_CatalogueDevelopers"), Color.FromRgb(0xE8, 0x43, 0x93),
-                singleSelect: true, hint: ResourceProvider.GetString("LOC_HydraTorrent_CatalogueDevelopersHint"));
-            _tagsSection.IsExpanded = false;
-            foreach (var s in new[] { _genres, _tagsSection, _sourcesSection, _developers })
+            _developers = new FilterSection(ResourceProvider.GetString("LOC_HydraTorrent_CatalogueDevelopers"), Color.FromRgb(0xE8, 0x43, 0x93));
+            _publishers = new FilterSection(ResourceProvider.GetString("LOC_HydraTorrent_CataloguePublishers"), Color.FromRgb(0x9B, 0x59, 0xB6));
+            var sections = new[] { _genres, _tagsSection, _sourcesSection, _developers, _publishers };
+            foreach (var s in sections)
                 s.Changed += ScheduleReload;
-            lstFilterSections.ItemsSource = new[] { _genres, _tagsSection, _sourcesSection, _developers };
+            lstFilterSections.ItemsSource = sections;
 
             _reloadDebounce.Tick += (s, e) => { _reloadDebounce.Stop(); _ = ReloadAsync(); };
 
@@ -354,84 +360,73 @@ namespace HydraTorrent.Views
 
             _sourcesSection.SetOptions(_scrapers.SourceNames().Select(n => new FilterOption(n, n)));
 
-            _tagsLoaded = LoadTagsAsync();
-            _ = SeedDevelopersAsync();
+            _tagsLoaded = LoadGenresAndTagsAsync();
+            _ = LoadNamesAsync(_developers, "developers");
+            _ = LoadNamesAsync(_publishers, "publishers");
             _ = ReloadAsync();
-        }
-
-        /// <summary>
-        /// Steam has no list of developers, so the list is built from the games seen: the 300 best
-        /// sellers up front, then every game the catalogue shows.
-        /// </summary>
-        private async Task SeedDevelopersAsync()
-        {
-            try
-            {
-                var ids = new List<int>();
-                for (int start = 0; start < 300; start += SteamCatalogueService.PageSize)
-                {
-                    var page = await _steam.SearchAsync(new CatalogueQuery(), start);
-                    ids.AddRange(page.Items.Select(e => e.AppId));
-                    if (!page.HasMore) break;
-                }
-                await AddDevelopersAsync(ids);
-            }
-            catch (Exception ex)
-            {
-                HydraTorrent.logger.Warn($"[Catalogue] Could not load developers: {ex.Message}");
-            }
-        }
-
-        private async Task AddDevelopersAsync(IEnumerable<int> appIds)
-        {
-            var fresh = appIds.Where(id => _developerAppIds.Add(id)).ToList();
-            if (fresh.Count == 0) return;
-            try
-            {
-                var devs = await _steam.GetDevelopersAsync(fresh);
-                foreach (var name in devs.Values.SelectMany(d => d))
-                    _developerCounts[name] = _developerCounts.TryGetValue(name, out var c) ? c + 1 : 1;
-
-                var picked = _developers.Selected.FirstOrDefault()?.Key;
-                _developers.SetOptions(_developerCounts
-                    .OrderByDescending(kv => kv.Key == picked)   // the chosen one stays on top as the list grows
-                    .ThenByDescending(kv => kv.Value)
-                    .ThenBy(kv => kv.Key, StringComparer.CurrentCultureIgnoreCase)
-                    .Select(kv => new FilterOption(kv.Key, kv.Key)));
-            }
-            catch (Exception ex)
-            {
-                foreach (var id in fresh) _developerAppIds.Remove(id);   // retry them with the next page
-                HydraTorrent.logger.Warn($"[Catalogue] Developer lookup failed: {ex.Message}");
-            }
         }
 
         // ── Loading ────────────────────────────────────────────────────────
 
-        private async Task LoadTagsAsync()
+        private async Task LoadGenresAndTagsAsync()
         {
+            List<string> genres;
+            List<KeyValuePair<int, string>> tags;
             try
             {
-                _tagNames = await _steam.GetTagsAsync();
-
-                // Genres are the main Steam genres (themselves tags); Tags is every tag, A–Z like Hydra.
-                var byName = _steam.TagsByPopularity
-                    .GroupBy(t => t.Value, StringComparer.OrdinalIgnoreCase)
-                    .ToDictionary(g => g.Key, g => g.First().Key, StringComparer.OrdinalIgnoreCase);
-                var genres = SteamCatalogueService.GenreNames
-                    .Where(byName.ContainsKey)
-                    .Select(n => new FilterOption(byName[n].ToString(), _tagNames[byName[n]]))
-                    .ToList();
-                foreach (var g in genres) _genreIds.Add(int.Parse(g.Key));
-                _genres.SetOptions(genres);
-
-                _tagsSection.SetOptions(_steam.TagsByPopularity
-                    .OrderBy(t => t.Value, StringComparer.CurrentCultureIgnoreCase)
-                    .Select(t => new FilterOption(t.Key.ToString(), t.Value)));
+                genres = await _hydra.GetGenresAsync();
+                tags = await _hydra.GetTagsAsync();
             }
             catch (Exception ex)
             {
-                HydraTorrent.logger.Warn($"[Catalogue] Could not load Steam tags: {ex.Message}");
+                HydraTorrent.logger.Warn($"[Catalogue] Hydra genres/tags unavailable, using Steam's: {ex.Message}");
+                try
+                {
+                    await _steam.GetTagsAsync();
+                    tags = _steam.TagsByPopularity.ToList();
+                    var known = new HashSet<string>(tags.Select(t => t.Value), StringComparer.OrdinalIgnoreCase);
+                    genres = SteamCatalogueService.GenreNames.Where(known.Contains).ToList();
+                }
+                catch (Exception ex2)
+                {
+                    HydraTorrent.logger.Warn($"[Catalogue] Could not load Steam tags: {ex2.Message}");
+                    return;
+                }
+            }
+
+            // Hydra's tag ids are Steam's, so one name table serves both back ends.
+            var names = new Dictionary<int, string>();
+            foreach (var t in tags) names[t.Key] = t.Value;
+            _tagNames = names;
+
+            // Steam search rows only carry tag ids; these tell which of them are genres (card subtitles).
+            var genreSet = new HashSet<string>(genres, StringComparer.OrdinalIgnoreCase);
+            foreach (var t in tags.Where(t => genreSet.Contains(t.Value))) _genreIds.Add(t.Key);
+
+            _genres.SetOptions(genres.Select(g => new FilterOption(g, g)));
+            _tagsSection.SetOptions(tags
+                .OrderBy(t => t.Value, StringComparer.CurrentCultureIgnoreCase)
+                .Select(t => new FilterOption(t.Key.ToString(), t.Value)));
+        }
+
+        /// <summary>All developers or publishers (~130k each) from Hydra, parsed off the UI thread.</summary>
+        private async Task LoadNamesAsync(FilterSection section, string list)
+        {
+            try
+            {
+                var options = await Task.Run(async () =>
+                {
+                    var names = await _hydra.GetNamesAsync(list).ConfigureAwait(false);
+                    return names
+                        .OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase)
+                        .Select(n => new FilterOption(n, n))
+                        .ToList();
+                });
+                section.SetOptions(options);
+            }
+            catch (Exception ex)
+            {
+                HydraTorrent.logger.Warn($"[Catalogue] Could not load {list}: {ex.Message}");
             }
         }
 
@@ -440,14 +435,17 @@ namespace HydraTorrent.Views
             _cts.Cancel();
             _cts = new CancellationTokenSource();
 
+            var (yearFrom, yearTo, yearFiltered) = YearRange();
             _query = new CatalogueQuery
             {
                 Term = txtCatalogueSearch.Text,
                 Sort = SelectedSort(),
-                // Steam requires every chosen tag, so genres and tags narrow the list together.
-                TagIds = _genres.Selected.Concat(_tagsSection.Selected)
-                    .Select(o => int.Parse(o.Key)).Distinct().ToList(),
-                Developer = _developers.Selected.FirstOrDefault()?.Key
+                Genres = _genres.Selected.Select(o => o.Key).ToList(),
+                TagIds = _tagsSection.Selected.Select(o => int.Parse(o.Key)).ToList(),
+                Developers = _developers.Selected.Select(o => o.Key).ToList(),
+                Publishers = _publishers.Selected.Select(o => o.Key).ToList(),
+                YearFrom = yearFiltered ? yearFrom : (int?)null,
+                YearTo = yearFiltered ? yearTo : (int?)null
             };
             _items.Clear();
             _shownAppIds.Clear();
@@ -455,7 +453,26 @@ namespace HydraTorrent.Views
             _total = 0;
             _hasMore = true;
             _loading = false;
+            _useSteam = false;   // give Hydra another chance with each new listing
             return LoadMoreAsync();
+        }
+
+        /// <summary>One page from Hydra; if Hydra fails on the first page, this listing switches to Steam.</summary>
+        private async Task<CataloguePage> FetchPageAsync(CancellationToken ct)
+        {
+            if (!_useSteam)
+            {
+                try
+                {
+                    return await _hydra.SearchAsync(_query, _nextStart, ct);
+                }
+                catch (Exception ex) when (!(ex is OperationCanceledException) && _nextStart == 0)
+                {
+                    HydraTorrent.logger.Warn($"[Catalogue] Hydra search failed, using Steam: {ex.Message}");
+                    _useSteam = true;
+                }
+            }
+            return await _steam.SearchAsync(_query, _nextStart, ct);
         }
 
         private async Task LoadMoreAsync()
@@ -490,7 +507,7 @@ namespace HydraTorrent.Views
                 bool filtering = availableOnly || yearFiltered;
                 while (_hasMore && added < MinNewItemsPerLoad && pages < (filtering ? MaxPagesPerLoad : 1))
                 {
-                    var page = await _steam.SearchAsync(_query, _nextStart, ct);
+                    var page = await FetchPageAsync(ct);
                     if (ct.IsCancellationRequested) return;
                     pages++;
                     _nextStart = page.NextStart;
@@ -507,8 +524,6 @@ namespace HydraTorrent.Views
                         ? await Task.Run(() => candidates.Select(e => (e, _scrapers.SourcesWithGame(e.Name))).ToList(), ct)
                         : candidates.Select(e => (e, (List<string>)null)).ToList();
                     if (ct.IsCancellationRequested) return;
-
-                    _ = AddDevelopersAsync(page.Items.Select(e => e.AppId));
 
                     foreach (var (entry, sources) in withSources)
                     {

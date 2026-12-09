@@ -202,6 +202,7 @@
     <Compile Include="Services\ServiceContainer.cs" />
     <Compile Include="Services\SteamGridDbService.cs" />
     <Compile Include="Services\SteamMetadataService.cs" />
+    <Compile Include="Services\HydraCatalogueService.cs" />
     <Compile Include="Services\SteamCatalogueService.cs" />
     <Compile Include="Services\StatisticsManager.cs" />
     <Compile Include="Services\TorrentMonitor.cs" />

@@ -26,8 +26,12 @@ namespace HydraTorrent.Services
         public string Term { get; set; }
         public CatalogueSort Sort { get; set; } = CatalogueSort.Popularity;
         public IList<int> TagIds { get; set; } = new List<int>();
-        /// <summary>Exact Steam developer name (Steam matches it case-sensitively and takes only one).</summary>
-        public string Developer { get; set; }
+        public IList<string> Genres { get; set; } = new List<string>();
+        /// <summary>Exact names. Hydra takes several; the Steam fallback only the first.</summary>
+        public IList<string> Developers { get; set; } = new List<string>();
+        public IList<string> Publishers { get; set; } = new List<string>();
+        public int? YearFrom { get; set; }
+        public int? YearTo { get; set; }
     }
 
     public class CatalogueEntry
@@ -37,6 +41,8 @@ namespace HydraTorrent.Services
         public string ReleasedText { get; set; }
         public int? Year { get; set; }
         public IList<int> TagIds { get; set; } = new List<int>();
+        /// <summary>Genre names, when the source gives them (Hydra does; Steam search gives tag ids).</summary>
+        public IList<string> Genres { get; set; } = new List<string>();
         public string ReviewSummary { get; set; }
         public string CapsuleUrl { get; set; }
 
@@ -112,7 +118,16 @@ namespace HydraTorrent.Services
 
         public async Task<CataloguePage> SearchAsync(CatalogueQuery q, int start, CancellationToken ct = default)
         {
-            var url = BuildUrl(q, start);
+            // Genres are tags on Steam: look up their ids by name.
+            var genreIds = new List<int>();
+            if (q.Genres != null && q.Genres.Count > 0)
+            {
+                await GetTagsAsync(ct).ConfigureAwait(false);
+                genreIds = _tagsByPopularity
+                    .Where(t => q.Genres.Contains(t.Value, StringComparer.OrdinalIgnoreCase))
+                    .Select(t => t.Key).ToList();
+            }
+            var url = BuildUrl(q, start, genreIds);
             var json = await GetStringAsync(url, ct).ConfigureAwait(false);
             var root = JObject.Parse(json);
 
@@ -131,7 +146,7 @@ namespace HydraTorrent.Services
             return page;
         }
 
-        internal static string BuildUrl(CatalogueQuery q, int start)
+        internal static string BuildUrl(CatalogueQuery q, int start, IEnumerable<int> extraTagIds = null)
         {
             var p = new List<string>
             {
@@ -160,11 +175,17 @@ namespace HydraTorrent.Services
                     break;
             }
 
-            if (q.TagIds != null && q.TagIds.Count > 0)
-                p.Add("tags=" + string.Join(",", q.TagIds));
+            var tags = (q.TagIds ?? new List<int>()).Concat(extraTagIds ?? Enumerable.Empty<int>()).Distinct().ToList();
+            if (tags.Count > 0)
+                p.Add("tags=" + string.Join(",", tags));
 
-            if (!string.IsNullOrWhiteSpace(q.Developer))
-                p.Add("developer=" + Uri.EscapeDataString(q.Developer));
+            // Steam's search takes a single exact developer / publisher.
+            var dev = q.Developers?.FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(dev))
+                p.Add("developer=" + Uri.EscapeDataString(dev));
+            var pub = q.Publishers?.FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(pub))
+                p.Add("publisher=" + Uri.EscapeDataString(pub));
 
             return "https://store.steampowered.com/search/results/?" + string.Join("&", p);
         }
@@ -232,68 +253,6 @@ namespace HydraTorrent.Services
             "Action", "Adventure", "Casual", "Early Access", "Free to Play", "Indie", "Massively Multiplayer",
             "Racing", "RPG", "Simulation", "Sports", "Strategy"
         };
-
-        private static readonly Dictionary<int, List<string>> DeveloperCache = new Dictionary<int, List<string>>();
-
-        /// <summary>
-        /// Developer names per app, from Steam's store browse API (no key needed, 100 apps per request).
-        /// Cached for the session; apps Steam doesn't return get an empty list.
-        /// </summary>
-        public async Task<Dictionary<int, List<string>>> GetDevelopersAsync(IEnumerable<int> appIds, CancellationToken ct = default)
-        {
-            var result = new Dictionary<int, List<string>>();
-            var missing = new List<int>();
-            lock (DeveloperCache)
-            {
-                foreach (var id in appIds.Distinct())
-                {
-                    if (DeveloperCache.TryGetValue(id, out var d)) result[id] = d;
-                    else missing.Add(id);
-                }
-            }
-
-            for (int i = 0; i < missing.Count; i += 100)
-            {
-                var batch = missing.Skip(i).Take(100).ToList();
-                var input = new JObject
-                {
-                    ["ids"] = new JArray(batch.Select(id => new JObject { ["appid"] = id })),
-                    ["context"] = new JObject { ["language"] = "english", ["country_code"] = "US" },
-                    ["data_request"] = new JObject { ["include_basic_info"] = true }
-                };
-                var url = "https://api.steampowered.com/IStoreBrowseService/GetItems/v1?input_json="
-                          + Uri.EscapeDataString(input.ToString(Formatting.None));
-                var json = await GetStringAsync(url, ct).ConfigureAwait(false);
-                var items = JObject.Parse(json)["response"]?["store_items"] as JArray;
-
-                var found = new Dictionary<int, List<string>>();
-                if (items != null)
-                {
-                    foreach (var it in items)
-                    {
-                        var id = (int?)it["appid"] ?? (int?)it["id"];
-                        if (!id.HasValue) continue;
-                        found[id.Value] = (it["basic_info"]?["developers"] as JArray)?
-                            .Select(d => (string)d["name"])
-                            .Where(n => !string.IsNullOrWhiteSpace(n))
-                            .Select(n => n.Trim())
-                            .Distinct()
-                            .ToList() ?? new List<string>();
-                    }
-                }
-
-                lock (DeveloperCache)
-                {
-                    foreach (var id in batch)
-                    {
-                        var devs = found.TryGetValue(id, out var d) ? d : new List<string>();
-                        DeveloperCache[id] = devs;
-                        result[id] = devs;
-                    }
-                }
-            }
-            return result;
-        }
 
         private static async Task<string> GetStringAsync(string url, CancellationToken ct)
         {

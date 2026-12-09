@@ -415,6 +415,6 @@
     <sys:String x:Key="LOC_HydraTorrent_CatalogueSources">Источники загрузки</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_CatalogueDevelopers">Разработчики</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_CatalogueAvailableCount">доступно: {0}</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_CatalogueDevelopersHint">Разработчики просмотренных игр. Выберите одного, чтобы увидеть все его игры.</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CataloguePublishers">Издатели</sys:String>
 
 </ResourceDictionary>

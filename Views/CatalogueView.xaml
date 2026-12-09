@@ -257,17 +257,6 @@
                                                     Visibility="{Binding HasSelection, Converter={StaticResource CatBoolToVis}}"/>
                                             <TextBlock Text="{Binding AvailableText}" Style="{StaticResource CatMuted}" VerticalAlignment="Center"/>
                                         </DockPanel>
-                                        <TextBlock Text="{Binding Hint}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock" BasedOn="{StaticResource CatMuted}">
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding Hint}" Value="{x:Null}">
-                                                            <Setter Property="Visibility" Value="Collapsed"/>
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
                                         <Grid Margin="0,0,0,8">
                                             <TextBox x:Name="filterBox" Style="{StaticResource CatRoundBox}" Height="32"
                                                      Text="{Binding FilterText, UpdateSourceTrigger=PropertyChanged}"/>

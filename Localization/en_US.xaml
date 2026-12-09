@@ -415,6 +415,6 @@
     <sys:String x:Key="LOC_HydraTorrent_CatalogueSources">Download sources</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_CatalogueDevelopers">Developers</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_CatalogueAvailableCount">{0} available</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_CatalogueDevelopersHint">Developers of the games browsed so far. Pick one to list all of their games.</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CataloguePublishers">Publishers</sys:String>
 
 </ResourceDictionary>
