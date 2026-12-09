@@ -34,7 +34,7 @@
 
 ## 📖 Description
 
-**HydraTorrent** is a library plugin for [Playnite](https://playnite.link/) that integrates torrent download management directly into your game library. It works with qBittorrent to provide a seamless download experience with intelligent automation, queue management, and real-time status tracking.
+**HydraTorrent** is a library plugin for [Playnite](https://playnite.link/) that integrates torrent download management directly into your game library. It has its own built-in download engine (BitTorrent + multi-connection direct downloads, no external client needed) and provides a seamless download experience with intelligent automation, queue management, and real-time status tracking.
 
 ---
 
@@ -47,11 +47,20 @@
 - **SteamGridDB Integration** — High-quality covers, backgrounds, and icons
 
 ### 📥 Download Management
+- **Built-in Torrent Engine** — MonoTorrent-based client with DHT, PEX, local peer discovery, UPnP/NAT-PMP and fast resume; no qBittorrent required
+- **Direct Downloads** — Multi-connection, resumable HTTP downloads with support for PixelDrain, Gofile, MediaFire, Rootz, FileKeeper and FuckingFast links
+- **Download Source Picker** — Choose torrent or a specific file hoster per release, or set a preferred method
+- **Auto-Extraction** — Archives (.zip natively, .rar/.7z/multi-part via 7-Zip) are unpacked after download
 - **Queue System** — Add multiple games with priority control
 - **Force Start** — Prioritize any queued download instantly
 - **Auto-Continue** — Next game starts automatically when current completes
 - **Pause/Resume** — Full control with instant UI feedback
 - **Speed Graphs** — Real-time download/upload visualization
+
+### 🔎 Search
+- **Regex Search** — Toggle `.*` or type `/pattern/flags` (e.g. `/^elden.*v1\.1\d/`; add `c` for case-sensitive)
+- **Latest Version Sorting** — Results are ordered by parsed version (`v1.2.3`, `Build 1234`, `Update 7`…), newest first
+- **Latest Version Only** — Filter to show just the newest release of each game
 
 ### 📊 Tracking & Stats
 - **Statistics Dashboard** — Track downloads, size, time, speed, ratio, and top games
@@ -84,8 +93,8 @@
 | Requirement | Version |
 |-------------|---------|
 | Playnite | 10.x or higher |
-| .NET Framework | 6.0 or higher |
-| qBittorrent | 4.4.x or higher |
+| .NET Framework | 4.7.2 or higher |
+| 7-Zip (optional) | For extracting .rar / .7z archives |
 | Operating System | Windows 10/11 |
 
 ---
@@ -95,24 +104,25 @@
 1. Download the latest release from [Releases](https://github.com/BCDezgun/Playnite-HydraTorrent/releases)
 2. Double-click the `.pext` file to install
 3. Restart Playnite
-4. Configure qBittorrent connection in plugin settings
+4. (Optional) Adjust download engine settings in plugin settings
 
 ---
 
 ## ⚙️ Configuration
 
-### qBittorrent Settings
-1. Open qBittorrent
-2. Go to **Tools** → **Options** → **Web UI**
-3. Enable **Web User Interface**
-4. Note the **IP Address** and **Port** (default: `localhost:8080`)
-5. Set username and password
-6. Save settings
+### Download Engine
+The engine starts with Playnite; no setup is required. In **Download Engine** settings you can change:
+- Listen port (forward it on your router if UPnP is disabled), speed limits and connection count
+- DHT, UPnP/NAT-PMP, local peer discovery and extra public trackers
+- Connections per direct download and the preferred download method (ask / torrent / direct)
+- Automatic archive extraction and whether to delete archives afterwards
+
+> Downloads queued with the old qBittorrent version are re-added to the built-in engine the first time they are resumed. Existing files are re-checked, not downloaded again.
 
 ### Plugin Settings
 1. Open Playnite
 2. Go to **Settings** → **Plugins** → **HydraTorrent**
-3. Enter qBittorrent connection details
+3. (Optional) Review **Download Engine** settings
 4. (Optional) Add SteamGridDB API key for artwork
 5. (Optional) Configure seeding settings
 6. Save settings
@@ -155,7 +165,9 @@ Download: [DetailsViewGameOverview.xaml](https://github.com/BCDezgun/Playnite-Hy
 
 | Problem | Solution |
 |---------|----------|
-| Cannot connect to qBittorrent | Check Web UI is enabled and credentials are correct |
+| Torrent stuck on metadata / no peers | Check firewall allows Playnite; forward the listen port or enable UPnP |
+| Direct download fails with "web page instead of a file" | Host needs a captcha/login or the link expired; try another source |
+| Archives not extracted | Install 7-Zip (needed for .rar / .7z) |
 | Downloads don't start | Verify download path exists and has write permissions |
 | No autocomplete suggestions | Check internet connection (IGDB API required) |
 | No game covers | Add SteamGridDB API key in settings |
@@ -206,7 +218,7 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 
 ## 📖 Описание
 
-**HydraTorrent** — это библиотечный плагин для [Playnite](https://playnite.link/), который интегрирует управление торрент-загрузками прямо в вашу игровую библиотеку. Плагин работает с qBittorrent и предоставляет удобный интерфейс с интеллектуальной автоматизацией, управлением очередью и отслеживанием статуса в реальном времени.
+**HydraTorrent** — это библиотечный плагин для [Playnite](https://playnite.link/), который интегрирует управление торрент-загрузками прямо в вашу игровую библиотеку. Плагин имеет собственный встроенный движок загрузки (BitTorrent + многопоточные прямые загрузки, внешний клиент не нужен) и предоставляет удобный интерфейс с интеллектуальной автоматизацией, управлением очередью и отслеживанием статуса в реальном времени.
 
 ---
 
@@ -219,11 +231,20 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 - **Интеграция SteamGridDB** — Высококачественные обложки, фоны и иконки
 
 ### 📥 Управление загрузками
+- **Встроенный торрент-движок** — Клиент на базе MonoTorrent с DHT, PEX, поиском локальных пиров, UPnP/NAT-PMP и быстрым возобновлением; qBittorrent не нужен
+- **Прямые загрузки** — Многопоточные HTTP-загрузки с докачкой; поддержка PixelDrain, Gofile, MediaFire, Rootz, FileKeeper и FuckingFast
+- **Выбор источника** — Торрент или конкретный файлообменник для каждого релиза, либо предпочтительный способ в настройках
+- **Автораспаковка** — Архивы (.zip встроенно, .rar/.7z/многотомные через 7-Zip) распаковываются после загрузки
 - **Система очереди** — Добавление нескольких игр с управлением приоритетами
 - **Принудительный запуск** — Мгновенный запуск любой игры из очереди
 - **Авто-продолжение** — Следующая игра запускается автоматически
 - **Пауза/Возобновление** — Полный контроль с мгновенной обратной связью
 - **Графики скорости** — Визуализация загрузки/отдачи в реальном времени
+
+### 🔎 Поиск
+- **Поиск по регулярным выражениям** — Кнопка `.*` или ввод `/шаблон/флаги` (например `/^elden.*v1\.1\d/`; флаг `c` — с учётом регистра)
+- **Сортировка по версии** — Результаты упорядочены по распознанной версии (`v1.2.3`, `Build 1234`, `Update 7`…), новые сверху
+- **Только последняя версия** — Фильтр, оставляющий только самый новый релиз каждой игры
 
 ### 📊 Отслеживание и статистика
 - **Панель статистики** — Отслеживание загрузок, размера, времени, скорости, рейтинга
@@ -256,8 +277,8 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 | Требование | Версия |
 |------------|--------|
 | Playnite | 10.x или выше |
-| .NET Framework | 6.0 или выше |
-| qBittorrent | 4.4.x или выше |
+| .NET Framework | 4.7.2 или выше |
+| 7-Zip (опционально) | Для распаковки .rar / .7z |
 | Операционная система | Windows 10/11 |
 
 ---
@@ -267,24 +288,25 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 1. Скачайте последнюю версию из [Releases](https://github.com/BCDezgun/Playnite-HydraTorrent/releases)
 2. Дважды кликните на файл `.pext` для установки
 3. Перезапустите Playnite
-4. Настройте подключение к qBittorrent в настройках плагина
+4. (Опционально) Настройте движок загрузки в настройках плагина
 
 ---
 
 ## ⚙️ Настройка
 
-### Настройки qBittorrent
-1. Откройте qBittorrent
-2. Перейдите в **Инструменты** → **Настройки** → **Веб-интерфейс**
-3. Включите **Веб-интерфейс**
-4. Запомните **IP-адрес** и **Порт** (по умолчанию: `localhost:8080`)
-5. Установите логин и пароль
-6. Сохраните настройки
+### Движок загрузки
+Движок запускается вместе с Playnite, настройка не требуется. В разделе **Движок загрузки** можно изменить:
+- Порт (пробросьте его на роутере, если UPnP выключен), ограничения скорости и число соединений
+- DHT, UPnP/NAT-PMP, поиск локальных пиров и дополнительные публичные трекеры
+- Число потоков прямой загрузки и предпочтительный способ (спрашивать / торрент / прямая)
+- Автоматическую распаковку архивов и удаление архивов после неё
+
+> Загрузки, добавленные в очередь старой версией с qBittorrent, переносятся во встроенный движок при первом возобновлении. Существующие файлы перепроверяются, а не скачиваются заново.
 
 ### Настройки плагина
 1. Откройте Playnite
 2. Перейдите в **Настройки** → **Плагины** → **HydraTorrent**
-3. Введите данные подключения к qBittorrent
+3. (Опционально) Проверьте настройки **Движок загрузки**
 4. (Опционально) Добавьте API ключ SteamGridDB для артов
 5. (Опционально) Настройте параметры сидирования
 6. Сохраните настройки
@@ -326,7 +348,9 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 
 | Проблема | Решение |
 |----------|---------|
-| Не удаётся подключиться к qBittorrent | Проверьте что Веб-интерфейс включен и учётные данные верны |
+| Торрент завис на метаданных / нет пиров | Разрешите Playnite в брандмауэре; пробросьте порт или включите UPnP |
+| Прямая загрузка: «web page instead of a file» | Хостинг требует капчу/вход или ссылка устарела; выберите другой источник |
+| Архивы не распаковываются | Установите 7-Zip (нужен для .rar / .7z) |
 | Загрузки не начинаются | Убедитесь что путь загрузки существует и есть права на запись |
 | Нет подсказок автодополнения | Проверьте интернет-соединение (требуется IGDB API) |
 | Нет обложек игр | Добавьте API ключ SteamGridDB в настройках |

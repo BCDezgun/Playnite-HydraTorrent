@@ -10,7 +10,7 @@
 **Plugin ID:** `c2177dc7-8179-4098-8b6c-d683ce415279`
 
 **Description:**  
-A Playnite plugin for searching and downloading game repacks through qBittorrent API with full library integration. Features smart download queue, speed graphs, localization, torrent management, and **automatic post-download game setup** with executable detection.
+A Playnite plugin for searching and downloading game repacks with a built-in download engine (MonoTorrent BitTorrent client + multi-connection direct/hoster downloads) and full library integration. Search supports regex and latest-version sorting. Features smart download queue, speed graphs, localization, torrent management, and **automatic post-download game setup** with executable detection.
 
 ---
 
@@ -97,8 +97,28 @@ HydraTorrent
     ├──→ GameSetupService (executable detection)
     ├──→ HydraHubView (UI via CurrentInstance)
     ├──→ PlayniteApi.Database (games, library)
-    └──→ QBittorrent.Client (API for downloads)
+    └──→ DownloadManager (built-in engine: torrents + direct downloads)
 ```
+
+────────────────────────────────────────────────────────────────
+### 1a. Download Engine (Services/Downloads/)
+────────────────────────────────────────────────────────────────
+
+| File | Purpose |
+|------|---------|
+| DownloadModels.cs | `IDownloadClient`, `DownloadStatus` (Progress 0..1), `DownloadState`, `DownloadRequest`, `DownloadEngineOptions` |
+| DownloadManager.cs | Facade; routes by id: `dl_…` → HttpDownloader, otherwise torrent info-hash → TorrentDownloader. `PredictId(uris)` gives the id before adding |
+| TorrentDownloader.cs | MonoTorrent 3 `ClientEngine` (DHT, PEX, LPD, UPnP, fast resume). Registry: `<plugin data>/Engine/torrent/torrents.json` |
+| HttpDownloader.cs | Segmented resumable HTTP (Range, dynamic splitting, `.part` files, stall watchdog, link re-resolve). Registry: `<plugin data>/Engine/direct/downloads.json` |
+| Hosters/HosterResolver.cs | Turns hoster pages into file URLs: PixelDrain, MediaFire, Rootz, FileKeeper, FuckingFast; generic direct links pass through |
+| Hosters/GofileResolver.cs | Gofile via hidden WebView2 (captures the contents API response + token) |
+
+- Ids are stored in `TorrentResult.TorrentHash` (name kept for compatibility): lowercase v1/v2 info-hash for torrents, `dl_<sha1(uris)>` for direct downloads.
+- Queue items created by the old qBittorrent version are migrated lazily by `HydraTorrent.EnsureInEngineAsync()` (re-added paused; MonoTorrent re-checks existing files).
+- `TorrentMonitor.BuildStatusText()` keeps the "Загрузка"/"Пауза" markers the UI matches on.
+- `Models/DownloadOption.cs` groups a release's URIs into choices (one per magnet, one per hoster); `HydraTorrent.ChooseDownloadOption()` asks the user unless a preferred method is set.
+- `Services/ArchiveExtractor.cs` extracts after download (zip built-in; rar/7z/multi-part via 7-Zip or UnRAR if installed).
+- `Models/ReleaseVersion.cs` parses `v1.2.3a`, `Build N`, `Update N`… from titles; `ScraperService.OrderByLatestVersion()` sorts and optionally keeps only the newest per base title. `ScraperService.BuildRegex()` handles regex mode and `/pattern/flags` literals.
 
 ────────────────────────────────────────────────────────────────
 ### 2. Data Models (Models/)
@@ -143,7 +163,7 @@ FitGirlRoot          // Root JSON object
 | QueuePosition | Position in queue (0 = active) |
 | QueueStatus | "Queued" \| "Downloading" \| "Paused" \| "Completed" |
 | AddedToQueueAt | Time added to queue |
-| **DownloadPath** | 🆕 Actual download path (from qBittorrent) |
+| **DownloadPath** | 🆕 Actual download path (from the download engine) |
 | **DetectedType** | 🆕 GameType enum (Repack/Portable/Unknown) |
 | **IsConfigured** | 🆕 True if game action was created |
 | **ExecutablePath** | 🆕 Path to main executable |
@@ -222,14 +242,14 @@ ServicePointManager.DefaultConnectionLimit = 100;
 ### 4. Monitoring (Services/TorrentMonitor.cs)
 ────────────────────────────────────────────────────────────────
 
-**Purpose:** Poll qBittorrent API for download status updates
+**Purpose:** Poll the built-in DownloadManager for download status updates
 
 **Timer:** 3 seconds (`_timer.Elapsed`)
 
 **Main Tasks:**
 ```
 UpdateGameProgress() — Update LiveStatus for each game
-ManageQueueAsync() — Pause non-active downloads in qBittorrent
+ManageQueueAsync() — Pause non-active downloads in the engine
 CheckCompletedDownloadsAsync() — Check completed downloads + 🆕 trigger post-processing
 ```
 
@@ -238,7 +258,7 @@ CheckCompletedDownloadsAsync() — Check completed downloads + 🆕 trigger post
 Priority 1: QueuePosition == 0 && Status == "Downloading" → RESUME
 Priority 2: QueueStatus == "Queued" || "Paused" → PAUSE
 ```
-> ⚠️ **Important:** Synchronizes queue state with actual qBittorrent state!
+> ⚠️ **Important:** Synchronizes queue state with the actual engine state!
 
 **🆕 Post-Download Processing (in CheckCompletedDownloadsAsync):**
 ```csharp
@@ -249,7 +269,7 @@ if (torrent.Progress >= 1.0)
     await _gameSetupService.ProcessDownloadedGameAsync(
         item.GameId.Value, 
         item.DownloadPath,
-        item.TorrentHash);  // For getting actual path from qBittorrent
+        item.TorrentHash);  // Download id, used to get the actual content path
 }
 ```
 
@@ -263,7 +283,7 @@ if (torrent.Progress >= 1.0)
 | Method | Purpose |
 |--------|---------|
 | ProcessDownloadedGameAsync() | Entry point after download completes |
-| GetActualDownloadPathAsync() | Get real folder from qBittorrent API |
+| GetActualDownloadPathAsync() | Get real folder from the engine (`DownloadStatus.ContentPath`) |
 | DetectGameType() | Determine if Repack or Portable |
 | ProcessPortableGameAsync() | Find and configure executable for portable |
 | ProcessRepackGameAsync() | Configure Install action for repacks |
@@ -387,12 +407,20 @@ var selected = window.SelectedCandidate;
 #### HydraTorrentSettings
 **Fields:**
 ```csharp
-// qBittorrent
-QBittorrentHost       // "127.0.0.1"
-QBittorrentPort       // 8080
-QBittorrentUsername   // "admin"
-QBittorrentPassword   // ""
-UseQbittorrent        // true
+// Download engine
+ListenPort                  // 50412
+MaxDownloadRateKiB          // 0 = unlimited
+MaxUploadRateKiB            // 0 = unlimited
+MaxConnections              // 200
+EnableDht / EnablePortForwarding / EnableLocalPeerDiscovery / AddPublicTrackers  // true
+DirectDownloadConnections   // 4
+PreferredDownloadMethodIndex // 0 = Ask, 1 = Torrent, 2 = Direct
+AutoExtractArchives         // true
+DeleteArchivesAfterExtract  // false
+
+// Search
+SearchUseRegex              // false
+LatestVersionOnly           // false
 
 // Paths
 UseDefaultDownloadPath  // true
@@ -456,7 +484,7 @@ string.Format(ResourceProvider.GetString("LOC_HydraTorrent_PageInfo"), count, pa
 | Management | LOC_HydraTorrent_Pause |
 | Confirmations | LOC_HydraTorrent_ConfirmDeleteTorrent |
 | Notifications | LOC_HydraTorrent_Started |
-| Settings | LOC_HydraTorrent_QBittorrentSettings |
+| Settings | LOC_HydraTorrent_EngineSettings |
 | Path Window | LOC_HydraTorrent_InstallTitle |
 | Statuses | LOC_HydraTorrent_StatusDownloading |
 | Errors | LOC_HydraTorrent_DownloadError |
@@ -503,11 +531,11 @@ string.Format(ResourceProvider.GetString("LOC_HydraTorrent_PageInfo"), count, pa
 ```
 1. InstallGame() → Check duplicates
         ↓
-2. ExtractHashFromMagnet() → Extract hash
+2. ChooseDownloadOption() → Torrent or hoster (or preferred method)
         ↓
 3. ShowCustomInstallPathDialog() → Path selection (if needed)
         ↓
-4. QBittorrent.AddTorrentsAsync() → Add torrent
+4. DownloadManager.AddAsync() → Add torrent / direct download (id = PredictId)
         ↓
 5. If active download exists:
    - QueueStatus = "Queued"
@@ -520,7 +548,7 @@ string.Format(ResourceProvider.GetString("LOC_HydraTorrent_PageInfo"), count, pa
 7. SaveQueue() → queue.json
         ↓
 8. TorrentMonitor (every 3 sec):
-   - ManageQueueAsync() → Sync with qBittorrent
+   - ManageQueueAsync() → Sync with the engine
    - CheckCompletedDownloadsAsync() → Check completion
         ↓
 9. On completion (Progress >= 1.0):
@@ -538,7 +566,7 @@ string.Format(ResourceProvider.GetString("LOC_HydraTorrent_PageInfo"), count, pa
         ↓
 2. GameSetupService.ProcessDownloadedGameAsync(gameId, downloadPath, torrentHash)
         ↓
-3. GetActualDownloadPathAsync() → Query qBittorrent for real folder
+3. GetActualDownloadPathAsync() → Engine ContentPath (+ ArchiveExtractor if needed)
    Example: D:\Games → D:\Games\TerraTech (2018)
         ↓
 4. DetectGameType() → Repack or Portable?
@@ -615,11 +643,13 @@ string.Format(ResourceProvider.GetString("LOC_HydraTorrent_PageInfo"), count, pa
 | Package | Version | Purpose |
 |---------|---------|---------|
 | PlayniteSDK | 6.15.0 | Playnite API |
-| QBittorrent.Client | 1.9.24285.1 | qBittorrent Web API |
+| MonoTorrent | 3.0.2 | Built-in BitTorrent engine (bundles Mono.Nat) |
+| ReusableTasks | 4.0.0 | MonoTorrent dependency |
+| StandardSocketsHttpHandler | 2.2.0.4 | MonoTorrent dependency |
 | Newtonsoft.Json | 13.0.3 | JSON serialization |
 | HtmlAgilityPack | 1.11.74 | HTML parsing (if needed) |
 
-**.NET Framework:** 4.6.2
+**.NET Framework:** 4.7.2 (needed for MonoTorrent's netstandard2.0 dependencies)
 
 ---
 
@@ -647,7 +677,7 @@ foreach (var item in DownloadQueue)
 ### 2. Pause Synchronization
 ────────────────────────────────────────────────────────────────
 
-**Problem:** On pause, UI must update instantly, but qBittorrent responds with delay.
+**Problem:** On pause, UI must update instantly, but the engine responds with delay.
 
 **Solution in BtnPauseResume_Click():**
 ```csharp
@@ -666,11 +696,11 @@ if (queueItem != null)
     _plugin.SaveQueue();
 }
 
-// 4. Send command to qBittorrent
+// 4. Send command to the engine
 if (_isPaused)
-    await client.PauseAsync(torrentData.TorrentHash);
+    await _plugin.Downloads.PauseAsync(torrentData.TorrentHash);
 else
-    await client.ResumeAsync(torrentData.TorrentHash);
+    await _plugin.Downloads.ResumeAsync(torrentData.TorrentHash);
 
 // 5. Wait for command processing
 await Task.Delay(500);
@@ -697,9 +727,9 @@ var queuedGames = queue
 ### 🆕 4. Download Completion Detection
 ────────────────────────────────────────────────────────────────
 
-**Problem:** qBittorrent states like "StalledUP", "Uploading" don't contain "Complete".
+**Problem:** Seeding/finished states differ between torrents and direct downloads.
 
-**Solution:** Check only `Progress >= 1.0`, ignore state name:
+**Solution:** Use `DownloadStatus.IsComplete` (Progress >= 1.0, Seeding or Completed). Direct downloads cap Progress at 0.999 until the last `.part` file is renamed:
 ```csharp
 // OLD (incorrect):
 if (torrent.Progress >= 1.0 && torrent.State.ToString().Contains("Complete"))
@@ -714,13 +744,11 @@ if (torrent.Progress >= 1.0)  // 1.0 = 100%
 
 **Problem:** User selects `D:\Games`, but torrent creates subfolder `D:\Games\GameName`.
 
-**Solution:** Query qBittorrent API for torrent contents:
+**Solution:** The engine reports it directly:
 ```csharp
-var contents = await client.GetTorrentContentsAsync(torrentHash);
-var firstFile = contents.First();
-// firstFile.Name = "GameName/data/file.pak"
-var rootFolder = firstFile.Name.Split('/')[0]; // "GameName"
-var actualPath = Path.Combine(baseDownloadPath, rootFolder);
+var status = _downloads.Get(downloadId);
+// Torrent: SavePath\<torrent root folder>; direct: SavePath\<sanitized game name>
+var actualPath = status.ContentPath;
 ```
 
 ---
@@ -735,14 +763,23 @@ var actualPath = Path.Combine(baseDownloadPath, rootFolder);
 
 ## 📝 Changelog
 
-### v1.1.0 (Current)
+### Unreleased
+- ✅ 🆕 Built-in download engine replaces qBittorrent (MonoTorrent: DHT, PEX, LPD, UPnP, fast resume)
+- ✅ 🆕 Direct downloads with multi-connection resume (PixelDrain, Gofile, MediaFire, Rootz, FileKeeper, FuckingFast)
+- ✅ 🆕 Download source picker + preferred method setting
+- ✅ 🆕 Automatic archive extraction (zip; rar/7z via 7-Zip)
+- ✅ 🆕 Regex search (`.*` toggle or `/pattern/flags`)
+- ✅ 🆕 Version parsing, "Version" sort column (default) and "Latest version only" filter
+- ✅ Retargeted to .NET Framework 4.7.2
+
+### v1.1.0
 - ✅ 🆕 Automatic post-download game setup
 - ✅ 🆕 Game type detection (Repack/Portable)
 - ✅ 🆕 Executable detection with confidence scoring
 - ✅ 🆕 Auto-create Play Action for portable games
 - ✅ 🆕 Auto-create Install Action for repacks
 - ✅ 🆕 Selection dialog for low-confidence cases
-- ✅ 🆕 Real download path resolution via qBittorrent API
+- ✅ 🆕 Real download path resolution via the download client
 - ✅ 🆕 Fixed completion detection (Progress-based)
 - ✅ 🆕 Added 25+ localization keys for game setup
 
@@ -771,13 +808,15 @@ var actualPath = Path.Combine(baseDownloadPath, rootFolder);
 - Call `SaveQueue()` after position changes
 - Update UI via `UpdateQueueUI()`
 
-### When working with qBittorrent API:
-- Always check `UseQbittorrent` before connecting
-- Use try-catch for all API calls
+### When working with the download engine:
+- Go through `_plugin.Downloads` (`DownloadManager`); never create engines directly
+- Await `Downloads.WhenStarted` before using it during startup
+- Use `EnsureInEngineAsync(item)` before pause/resume of queue items (handles qBittorrent-era items)
+- Use try-catch for all engine calls
 - Log errors via `HydraTorrent.logger`
 
 ### 🆕 When working with GameSetupService:
-- Use `_plugin.GetSettings().Settings` for qBittorrent settings
+- Use `_plugin.GetSettings().Settings` for engine/extraction settings
 - Always pass torrentHash for accurate path resolution
 - Check `torrentData.IsConfigured` before re-processing
 - Update both game JSON and queue.json after configuration
