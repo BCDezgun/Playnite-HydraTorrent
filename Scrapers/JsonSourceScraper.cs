@@ -253,10 +253,9 @@ namespace HydraTorrent.Scrapers
                 if (!_searchIndex.TryGetValue(word, out matches))
                 {
                     // Partial word: union every indexed word that contains it.
-                    matches = _searchIndex
+                    matches = new HashSet<HydraRepack>(_searchIndex
                         .Where(kvp => kvp.Key.Contains(word))
-                        .SelectMany(kvp => kvp.Value)
-                        .ToHashSet();
+                        .SelectMany(kvp => kvp.Value));
                 }
 
                 if (matches.Count == 0)

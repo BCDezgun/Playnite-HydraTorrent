@@ -140,7 +140,7 @@
     <sys:String x:Key="LOC_HydraTorrent_Resume">Resume</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_Cancel">Cancel</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_Delete">Delete</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_ConfirmDeleteTorrent">Delete torrent '{0}' from qBittorrent and all downloaded files?</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_ConfirmDeleteTorrent">Delete download '{0}' and all downloaded files?</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_ConfirmDeleteGame">Remove game from library? Files will remain on disk.</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_DeleteTorrentAndFiles">Delete torrent and files</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_SettingsMenu">Actions menu</sys:String>
@@ -158,7 +158,7 @@
     <sys:String x:Key="LOC_HydraTorrent_DownloadStarted">Download started: {0}</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_DownloadCompleted">Download completed</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_DownloadError">Download error: {0}</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_DownloadErrorConnect">Download error: Could not connect to qBittorrent. Check settings.</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_DownloadErrorConnect">Download error: the download engine is not running.</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_TorrentRemovedRatio">Torrent removed from client: {0} (ratio: {1})</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_TorrentDeletedGameKept">Torrent deleted, game kept in library</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_ConfirmForceStart">Start «{0}»? Current active download will be paused.</sys:String>
@@ -190,15 +190,51 @@
          ═══════════════════════════════════════════════════════════════════ -->
     <sys:String x:Key="LOC_HydraTorrent_Settings">Settings</sys:String>
 
-    <!-- qBittorrent -->
-    <sys:String x:Key="LOC_HydraTorrent_QBittorrentSettings">qBittorrent Settings</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_Host">Host</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_Port">Port</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_Username">Username</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_Password">Password</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_TestConnection">Test Connection</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_ConnectionSuccess">Connection successful!</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_ConnectionFailed">Connection failed: {0}</sys:String>
+    <!-- Download engine -->
+    <sys:String x:Key="LOC_HydraTorrent_EngineSettings">Download Engine</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_EngineSettingsDesc">Built-in torrent client (BitTorrent with DHT, PEX, UPnP) and multi-connection HTTP downloader. No external client required.</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_EngineRunning">Engine running · listen port {0} · DHT nodes {1} · downloads {2}</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_EngineStopped">Engine is not running yet</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_ListenPort">Listen port</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_InvalidPort">Listen port must be between 1 and 65535.</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_MaxDownloadRate">Max download speed (KiB/s)</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_MaxUploadRate">Max upload speed (KiB/s)</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_ZeroUnlimited">0 = unlimited</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_MaxConnections">Max torrent connections</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_DirectConnections">Connections per direct download</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_EnableDht">Enable DHT (find peers without trackers)</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_EnablePortForwarding">Enable UPnP / NAT-PMP port forwarding</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_EnableLpd">Enable local peer discovery</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_AddPublicTrackers">Add public trackers to magnet links</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_PreferredMethod">Preferred download method</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_PreferAsk">Ask every time</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_PreferTorrent">Torrent</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_PreferDirect">Direct download</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_PreferredMethodDesc">Used when a release offers both a magnet and direct download links</sys:String>
+
+    <!-- Archives -->
+    <sys:String x:Key="LOC_HydraTorrent_AutoExtract">Extract archives automatically after download</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_DeleteArchives">Delete archives after successful extraction</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_SevenZipFound">7-Zip found: {0}</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_SevenZipMissing">7-Zip not found: only .zip archives can be extracted. Install 7-Zip for .rar / .7z support.</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_Extracting">Extracting archives...</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_ExtractToolMissing">Some archives could not be extracted because 7-Zip is not installed. Install 7-Zip and extract them manually.</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_ExtractFailed">Failed to extract: {0}</sys:String>
+
+    <!-- Download sources -->
+    <sys:String x:Key="LOC_HydraTorrent_NoSupportedLinks">This release has no supported download links.</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_OptionTorrentDesc">Torrent (magnet link)</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_ChooseDownloadSource">Choose download source for {0}</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_DownloadFailed">Download of '{0}' failed: {1}</sys:String>
+
+    <!-- Search -->
+    <sys:String x:Key="LOC_HydraTorrent_InvalidRegex">Invalid regular expression: {0}</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_RegexToggleTooltip">Regex search. You can also type /pattern/i</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_ColumnVersion">Version</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_ColumnLinks">Links</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_VersionFilter">Version</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_LatestVersionOnly">Latest version only</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_LatestVersionOnlyTooltip">Show only the newest release of each game</sys:String>
 
     <!-- Paths -->
     <sys:String x:Key="LOC_HydraTorrent_DownloadPathSettings">Download Path</sys:String>
@@ -219,9 +255,9 @@
     <!-- Seeding -->
     <sys:String x:Key="LOC_HydraTorrent_SeadingSettings">Seeding Settings</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_KeepSeeding">Keep seeding after download</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_KeepSeedingDesc">If disabled, torrents will be removed from qBittorrent immediately after download completes</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_KeepSeedingDesc">If disabled, torrents stop and are removed from the engine immediately after download completes</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_AutoRemoveRatio">Auto-remove at ratio threshold</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_AutoRemoveRatioDesc">Automatically remove torrent from qBittorrent when reaching the specified ratio (files are preserved)</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_AutoRemoveRatioDesc">Automatically stop seeding and remove the torrent when reaching the specified ratio (files are preserved)</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_RatioThreshold">Ratio threshold</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_RatioFormat">{0:F1}</sys:String>
 
@@ -232,7 +268,7 @@
     <sys:String x:Key="LOC_HydraTorrent_FailedExtractHash">Failed to extract hash from magnet link</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_Attention">Attention</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_TorrentHashNotFound">Torrent hash not found</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_TorrentNotFound">Torrent not found in qBittorrent</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_TorrentNotFound">Download not found in the engine</sys:String>
 
     <!-- ═══════════════════════════════════════════════════════════════════
          POST-PROCESSING
@@ -276,9 +312,9 @@
 
     <!-- Remove from completed list -->
     <sys:String x:Key="LOC_HydraTorrent_RemoveFromList">Remove from List</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_ConfirmRemoveCompleted">Remove &quot;{0}&quot; from completed list?&#x0a;Torrent will be removed from qBittorrent, but downloaded files will be preserved.</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_ConfirmRemoveCompleted">Remove &quot;{0}&quot; from completed list?&#x0a;It will be removed from the download engine, but downloaded files will be preserved.</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_ClearCompletedList">Clear Completed List</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_ConfirmClearCompleted">Clear all completed downloads?&#x0a;All torrents will be removed from qBittorrent, but downloaded files will be preserved.</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_ConfirmClearCompleted">Clear all completed downloads?&#x0a;All will be removed from the download engine, but downloaded files will be preserved.</sys:String>
 
     <!-- ═══════════════════════════════════════════════════════════════════
      CLOUDFLARE BYPASS
@@ -317,7 +353,6 @@
     <sys:String x:Key="LOC_HydraTorrent_NoDownloadToDelete">No active download to delete</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_NoneSelected">None selected</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_Okay">OK</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_QBittorrentDisabled">qBittorrent is disabled. Enable it in settings.</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_RemovedFromQueue">Removed from queue: {0}</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_RemoveFromQueueTitle">Remove from Queue</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_RepackDetected">Repack detected: {0}</sys:String>
@@ -327,7 +362,6 @@
     <sys:String x:Key="LOC_HydraTorrent_SourceHint">Enter JSON file URL</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_Status">Status</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_Success">Success</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_UseQbittorrent">Use qBittorrent</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_TypeFilter">Release Type</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_TypeAll">All</sys:String>
 
@@ -337,5 +371,11 @@
     <sys:String x:Key="LOC_HydraTorrent_DiscordSettings">Discord Rich Presence</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_EnableDiscordRichPresence">Show download status in Discord</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_DiscordRichPresenceInfo">Displays current download in your Discord profile. Popular games show their cover art.</sys:String>
+
+    <!-- Misc -->
+    <sys:String x:Key="LOC_HydraTorrent_ConfirmRemoveFromQueue">Remove &quot;{0}&quot; from the download queue?</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_GameAndTorrentDeleted">Game and download deleted</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_NoGameId">This item is not linked to a game in the library.</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_StatsGamesByType">Games by type</sys:String>
 
 </ResourceDictionary>

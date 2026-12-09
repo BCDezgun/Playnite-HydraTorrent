@@ -140,7 +140,7 @@
     <sys:String x:Key="LOC_HydraTorrent_Resume">Продолжить</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_Cancel">Отменить</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_Delete">Удалить</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_ConfirmDeleteTorrent">Удалить торрент '{0}' из qBittorrent и все загруженные файлы?</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_ConfirmDeleteTorrent">Удалить загрузку '{0}' и все загруженные файлы?</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_ConfirmDeleteGame">Удалить игру из библиотеки? Файлы останутся на диске.</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_DeleteTorrentAndFiles">Удалить торрент и файлы</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_SettingsMenu">Меню действий</sys:String>
@@ -158,7 +158,7 @@
     <sys:String x:Key="LOC_HydraTorrent_DownloadStarted">Загрузка начата: {0}</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_DownloadCompleted">Загрузка завершена</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_DownloadError">Ошибка загрузки: {0}</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_DownloadErrorConnect">Ошибка загрузки: не удалось подключиться к qBittorrent. Проверьте настройки.</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_DownloadErrorConnect">Ошибка загрузки: движок загрузки не запущен.</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_TorrentRemovedRatio">Торрент удалён из клиента: {0} (ratio: {1})</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_TorrentDeletedGameKept">Торрент удален, игра осталась в библиотеке.</sys:String>    
     <sys:String x:Key="LOC_HydraTorrent_TorrentDeletedDataSaved">Торрент для "{0}" удалён, данные в библиотеке сохранены</sys:String>
@@ -190,15 +190,51 @@
          ═══════════════════════════════════════════════════════════════════ -->
     <sys:String x:Key="LOC_HydraTorrent_Settings">Настройки</sys:String>
 
-    <!-- qBittorrent -->
-    <sys:String x:Key="LOC_HydraTorrent_QBittorrentSettings">Настройки qBittorrent</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_Host">Хост</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_Port">Порт</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_Username">Имя пользователя</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_Password">Пароль</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_TestConnection">Проверить соединение</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_ConnectionSuccess">Соединение успешно!</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_ConnectionFailed">Ошибка соединения: {0}</sys:String>
+    <!-- Движок загрузки -->
+    <sys:String x:Key="LOC_HydraTorrent_EngineSettings">Движок загрузки</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_EngineSettingsDesc">Встроенный торрент-клиент (BitTorrent с DHT, PEX, UPnP) и многопоточный HTTP-загрузчик. Внешний клиент не нужен.</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_EngineRunning">Движок работает · порт {0} · узлов DHT {1} · загрузок {2}</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_EngineStopped">Движок ещё не запущен</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_ListenPort">Порт</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_InvalidPort">Порт должен быть от 1 до 65535.</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_MaxDownloadRate">Макс. скорость загрузки (КиБ/с)</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_MaxUploadRate">Макс. скорость отдачи (КиБ/с)</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_ZeroUnlimited">0 = без ограничений</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_MaxConnections">Макс. соединений торрента</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_DirectConnections">Потоков на прямую загрузку</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_EnableDht">Включить DHT (поиск пиров без трекеров)</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_EnablePortForwarding">Включить проброс портов UPnP / NAT-PMP</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_EnableLpd">Включить поиск локальных пиров</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_AddPublicTrackers">Добавлять публичные трекеры к magnet-ссылкам</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_PreferredMethod">Предпочтительный способ загрузки</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_PreferAsk">Спрашивать каждый раз</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_PreferTorrent">Торрент</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_PreferDirect">Прямая загрузка</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_PreferredMethodDesc">Используется, если у релиза есть и magnet, и прямые ссылки</sys:String>
+
+    <!-- Архивы -->
+    <sys:String x:Key="LOC_HydraTorrent_AutoExtract">Автоматически распаковывать архивы после загрузки</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_DeleteArchives">Удалять архивы после успешной распаковки</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_SevenZipFound">7-Zip найден: {0}</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_SevenZipMissing">7-Zip не найден: распаковываются только .zip. Установите 7-Zip для .rar / .7z.</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_Extracting">Распаковка архивов...</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_ExtractToolMissing">Некоторые архивы не удалось распаковать: 7-Zip не установлен. Установите 7-Zip и распакуйте их вручную.</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_ExtractFailed">Не удалось распаковать: {0}</sys:String>
+
+    <!-- Источники загрузки -->
+    <sys:String x:Key="LOC_HydraTorrent_NoSupportedLinks">У этого релиза нет поддерживаемых ссылок для загрузки.</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_OptionTorrentDesc">Торрент (magnet-ссылка)</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_ChooseDownloadSource">Выберите источник загрузки для {0}</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_DownloadFailed">Ошибка загрузки '{0}': {1}</sys:String>
+
+    <!-- Поиск -->
+    <sys:String x:Key="LOC_HydraTorrent_InvalidRegex">Неверное регулярное выражение: {0}</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_RegexToggleTooltip">Поиск по регулярному выражению. Можно также ввести /шаблон/i</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_ColumnVersion">Версия</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_ColumnLinks">Ссылки</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_VersionFilter">Версия</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_LatestVersionOnly">Только последняя версия</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_LatestVersionOnlyTooltip">Показывать только самый новый релиз каждой игры</sys:String>
 
     <!-- Пути -->
     <sys:String x:Key="LOC_HydraTorrent_DownloadPathSettings">Путь загрузки</sys:String>
@@ -219,9 +255,9 @@
     <!-- Раздача -->
     <sys:String x:Key="LOC_HydraTorrent_SeadingSettings">Настройки раздачи</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_KeepSeeding">Оставаться на раздаче после загрузки</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_KeepSeedingDesc">Если выключено, торренты будут удаляться из qBittorrent сразу после завершения загрузки</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_KeepSeedingDesc">Если выключено, торренты останавливаются и удаляются из движка сразу после завершения загрузки</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_AutoRemoveRatio">Автоудаление при достижении ratio</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_AutoRemoveRatioDesc">Автоматически удалить торрент из qBittorrent при достижении указанного ratio (файлы сохраняются)</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_AutoRemoveRatioDesc">Автоматически прекратить раздачу и удалить торрент при достижении указанного ratio (файлы сохраняются)</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_RatioThreshold">Порог ratio</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_RatioFormat">{0:F1}</sys:String>
 
@@ -232,7 +268,7 @@
     <sys:String x:Key="LOC_HydraTorrent_FailedExtractHash">Не удалось извлечь хэш из magnet-ссылки</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_Attention">Внимание</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_TorrentHashNotFound">Хэш торрента не найден</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_TorrentNotFound">Торрент не найден в qBittorrent</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_TorrentNotFound">Загрузка не найдена в движке</sys:String>
 
     <!-- ═══════════════════════════════════════════════════════════════════
          ПОСТ-ОБРАБОТКА
@@ -276,9 +312,9 @@
 
     <!-- Удаление из списка завершённых -->
     <sys:String x:Key="LOC_HydraTorrent_RemoveFromList">Удалить из списка</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_ConfirmRemoveCompleted">Удалить &quot;{0}&quot; из списка завершённых?&#x0a;Торрент будет удалён из qBittorrent, но скачанные файлы сохранятся.</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_ConfirmRemoveCompleted">Удалить &quot;{0}&quot; из списка завершённых?&#x0a;Загрузка будет удалена из движка, но скачанные файлы сохранятся.</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_ClearCompletedList">Очистить список</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_ConfirmClearCompleted">Очистить весь список завершённых загрузок?&#x0a;Все торренты будут удалены из qBittorrent, но скачанные файлы сохранятся.</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_ConfirmClearCompleted">Очистить весь список завершённых загрузок?&#x0a;Все загрузки будут удалены из движка, но скачанные файлы сохранятся.</sys:String>
 
     <!-- ═══════════════════════════════════════════════════════════════════
      CLOUDFLARE BYPASS
@@ -317,7 +353,6 @@
     <sys:String x:Key="LOC_HydraTorrent_NoDownloadToDelete">Нет активной загрузки для удаления</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_NoneSelected">Ничего не выбрано</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_Okay">ОК</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_QBittorrentDisabled">qBittorrent отключён. Включите его в настройках.</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_RemovedFromQueue">Удалено из очереди: {0}</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_RemoveFromQueueTitle">Удалить из очереди</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_RepackDetected">Репак обнаружен: {0}</sys:String>
@@ -327,7 +362,6 @@
     <sys:String x:Key="LOC_HydraTorrent_SourceHint">Введите URL JSON-файла</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_Status">Статус</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_Success">Успешно</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_UseQbittorrent">Использовать qBittorrent</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_TypeFilter">Тип раздачи</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_TypeAll">Все</sys:String>
 
@@ -337,5 +371,11 @@
     <sys:String x:Key="LOC_HydraTorrent_DiscordSettings">Discord Rich Presence</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_EnableDiscordRichPresence">Показывать статус загрузки в Discord</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_DiscordRichPresenceInfo">Отображает текущую загрузку в вашем профиле Discord. Для популярных игр показывается обложка.</sys:String>
+
+    <!-- Misc -->
+    <sys:String x:Key="LOC_HydraTorrent_ConfirmRemoveFromQueue">Удалить &quot;{0}&quot; из очереди загрузок?</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_GameAndTorrentDeleted">Игра и загрузка удалены</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_NoGameId">Этот элемент не связан с игрой в библиотеке.</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_StatsGamesByType">Игры по типу</sys:String>
 
 </ResourceDictionary>
