@@ -1,9 +1,11 @@
 ﻿using HydraTorrent.Models;
 using HydraTorrent.Scrapers;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Net;
 
@@ -16,13 +18,20 @@ namespace HydraTorrent.Scrapers
         private readonly Dictionary<string, CachedResults> _searchCache = new Dictionary<string, CachedResults>();
         private readonly TimeSpan _cacheDuration = TimeSpan.FromMinutes(5);
 
+        // One scraper per source URL, so each source's JSON (and word index) is downloaded once
+        // per hour instead of on every search.
+        private readonly ConcurrentDictionary<string, JsonSourceScraper> _scrapers =
+            new ConcurrentDictionary<string, JsonSourceScraper>(StringComparer.OrdinalIgnoreCase);
+
+        private static readonly TimeSpan RegexTimeout = TimeSpan.FromMilliseconds(250);
+
         static ScraperService()
         {
             AppContext.SetSwitch("Switch.System.Net.DontEnableSystemDefaultTlsVersions", false);
             AppContext.SetSwitch("Switch.System.Net.DontEnableSchSendAuxRecord", true);
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
             ServicePointManager.Expect100Continue = true;
-            ServicePointManager.DefaultConnectionLimit = 100;
+            ServicePointManager.DefaultConnectionLimit = Math.Max(ServicePointManager.DefaultConnectionLimit, 100);
         }
 
         public ScraperService(HydraTorrentSettings settings)
@@ -40,34 +49,86 @@ namespace HydraTorrent.Scrapers
             _httpClient.DefaultRequestHeaders.Add("Accept", "application/json");
         }
 
-        public async Task<List<TorrentResult>> SearchAsync(string query)
+        /// <summary>
+        /// Text wrapped in slashes ("/^elden.*v1\.1\d/") is always treated as a regular expression.
+        /// </summary>
+        public static bool LooksLikeRegexLiteral(string query, out string pattern, out bool ignoreCase)
         {
-            if (string.IsNullOrWhiteSpace(query) || _settings.Sources == null || _settings.Sources.Count == 0)
+            pattern = null;
+            ignoreCase = true;
+            if (string.IsNullOrEmpty(query)) return false;
+
+            var m = Regex.Match(query.Trim(), @"^/(.+)/([a-z]*)$", RegexOptions.Singleline);
+            if (!m.Success) return false;
+
+            pattern = m.Groups[1].Value;
+            // "/Pattern/" is case-insensitive like the normal search; "/Pattern/c" is case-sensitive.
+            ignoreCase = !m.Groups[2].Value.Contains("c");
+            return true;
+        }
+
+        /// <summary>Builds the search regex, or returns an error message for an invalid pattern.</summary>
+        public static Regex BuildRegex(string query, bool regexMode, out string error)
+        {
+            error = null;
+            string pattern;
+            bool ignoreCase = true;
+
+            if (LooksLikeRegexLiteral(query, out var literal, out var ic))
+            {
+                pattern = literal;
+                ignoreCase = ic;
+            }
+            else if (regexMode)
+            {
+                pattern = query.Trim();
+            }
+            else
+            {
+                return null;
+            }
+
+            try
+            {
+                var options = RegexOptions.CultureInvariant | (ignoreCase ? RegexOptions.IgnoreCase : RegexOptions.None);
+                return new Regex(pattern, options, RegexTimeout);
+            }
+            catch (ArgumentException ex)
+            {
+                error = ex.Message;
+                return null;
+            }
+        }
+
+        public Task<List<TorrentResult>> SearchAsync(string query) => SearchAsync(query, null);
+
+        public async Task<List<TorrentResult>> SearchAsync(string query, Regex regex)
+        {
+            if ((regex == null && string.IsNullOrWhiteSpace(query)) || _settings.Sources == null || _settings.Sources.Count == 0)
                 return new List<TorrentResult>();
 
-            var cacheKey = query.Trim().ToLowerInvariant();
+            var cacheKey = (regex != null ? "re:" + regex + "|" + regex.Options : "q:" + query.Trim().ToLowerInvariant());
 
             if (_searchCache.TryGetValue(cacheKey, out var cached) && DateTime.Now - cached.Timestamp < _cacheDuration)
             {
-                HydraTorrent.logger.Debug($"[SearchCache] Hit for '{query}' ({cached.Results.Count} results)");
+                HydraTorrent.logger.Debug($"[SearchCache] Hit for '{cacheKey}' ({cached.Results.Count} results)");
                 return cached.Results;
             }
 
-            var scrapers = new List<IScraper>();
+            var scrapers = new List<JsonSourceScraper>();
             foreach (var source in _settings.Sources)
             {
-                if (!string.IsNullOrWhiteSpace(source.Url))
-                {
-                    string displayName = string.IsNullOrWhiteSpace(source.Name) ? "Источник" : source.Name;
-                    scrapers.Add(new JsonSourceScraper(displayName, source.Url));
-                }
+                if (string.IsNullOrWhiteSpace(source.Url)) continue;
+                string displayName = string.IsNullOrWhiteSpace(source.Name) ? "Источник" : source.Name;
+                var key = displayName + "|" + source.Url.Trim();
+                scrapers.Add(_scrapers.GetOrAdd(key, _ => new JsonSourceScraper(displayName, source.Url.Trim())));
             }
 
             var tasks = scrapers.Select(async s =>
             {
                 try
                 {
-                    return await s.SearchAsync(query, _httpClient);
+                    return await s.SearchAsync(query, _httpClient, regex);
                 }
                 catch (Exception ex)
                 {
@@ -87,13 +148,46 @@ namespace HydraTorrent.Scrapers
                 _searchCache.Remove(key.Key);
             }
 
-            HydraTorrent.logger.Debug($"[SearchCache] Miss for '{query}' ({results.Count} results, cached)");
+            HydraTorrent.logger.Debug($"[SearchCache] Miss for '{cacheKey}' ({results.Count} results, cached)");
             return results;
         }
 
         public void ClearCache()
         {
             _searchCache.Clear();
+            _scrapers.Clear();
+        }
+
+        /// <summary>
+        /// Orders results newest-version first (then newest upload), and optionally keeps only
+        /// the releases at the latest version of each game.
+        /// </summary>
+        public static List<TorrentResult> OrderByLatestVersion(IEnumerable<TorrentResult> results, bool latestOnly)
+        {
+            var ordered = results
+                .OrderByDescending(r => r.VersionInfo)
+                .ThenByDescending(r => r.UploadDate ?? DateTime.MinValue)
+                .ToList();
+
+            if (!latestOnly) return ordered;
+
+            var keep = new HashSet<TorrentResult>();
+            foreach (var group in ordered.GroupBy(r => string.IsNullOrEmpty(r.BaseTitle) ? r.Name : r.BaseTitle))
+            {
+                var best = group.First();
+                if (best.VersionInfo.HasValue)
+                {
+                    // Keep every release at the top version (e.g. two repackers of the same build).
+                    foreach (var r in group.Where(r => r.VersionInfo.CompareTo(best.VersionInfo) == 0))
+                        keep.Add(r);
+                }
+                else
+                {
+                    keep.Add(best);
+                }
+            }
+
+            return ordered.Where(keep.Contains).ToList();
         }
 
         private class CachedResults
@@ -105,6 +199,6 @@ namespace HydraTorrent.Scrapers
 
     public interface IScraper
     {
-        Task<List<TorrentResult>> SearchAsync(string query, HttpClient client);
+        Task<List<TorrentResult>> SearchAsync(string query, HttpClient client, Regex regex = null);
     }
 }

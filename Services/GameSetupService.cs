@@ -2,7 +2,7 @@ using HydraTorrent.Models;
 using HydraTorrent.Views;
 using Playnite.SDK;
 using Playnite.SDK.Models;
-using QBittorrent.Client;
+using HydraTorrent.Services.Downloads;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -22,7 +22,7 @@ namespace HydraTorrent.Services
     {
         private readonly HydraTorrent _plugin;
         private readonly IPlayniteAPI _api;
-        private readonly QBittorrentClientFactory _clientFactory;
+        private readonly DownloadManager _downloads;
 
         // ────────────────────────────────────────────────────────────────
         // Константы порогов уверенности
@@ -122,7 +122,7 @@ namespace HydraTorrent.Services
         {
             _plugin = plugin;
             _api = plugin.PlayniteApi;
-            _clientFactory = plugin.GetClientFactory();
+            _downloads = plugin.Downloads;
         }
 
         // ────────────────────────────────────────────────────────────────
@@ -159,8 +159,12 @@ namespace HydraTorrent.Services
                 return;
             }
 
-            // Получаем реальный путь загрузки из qBittorrent
+            // Получаем реальный путь загрузки из движка
             string actualPath = await GetActualDownloadPathAsync(downloadPath, torrentHash ?? torrentData.TorrentHash);
+
+            // A single-file download (e.g. one .zip) points at the file itself; work on its folder.
+            if (!string.IsNullOrEmpty(actualPath) && File.Exists(actualPath))
+                actualPath = Path.GetDirectoryName(actualPath);
 
             if (string.IsNullOrEmpty(actualPath) || !Directory.Exists(actualPath))
             {
@@ -173,6 +177,9 @@ namespace HydraTorrent.Services
                 torrentData.DownloadPath = actualPath;
                 HydraTorrent.logger.Info($"Реальный путь загрузки: {actualPath}");
             }
+
+            // Direct downloads usually arrive as archives: unpack before looking for the game.
+            await ExtractArchivesIfNeededAsync(game, actualPath);
 
             // Определяем тип игры
             var gameType = DetectGameType(actualPath);
@@ -211,20 +218,57 @@ namespace HydraTorrent.Services
         /// <summary>
         /// Получает реальный путь к папке с игрой из содержимого торрента
         /// </summary>
-        private async Task<string> GetActualDownloadPathAsync(string baseDownloadPath, string torrentHash)
+        private async Task ExtractArchivesIfNeededAsync(Game game, string folder)
+        {
+            var settings = _plugin.GetSettings().Settings;
+            if (!settings.AutoExtractArchives || !ArchiveExtractor.NeedsExtraction(folder))
+                return;
+
+            _api.Notifications.Add(new NotificationMessage(
+                "HydraTorrent-extract-" + game.Id,
+                string.Format(ResourceProvider.GetString("LOC_HydraTorrent_Extracting"), game.Name),
+                NotificationType.Info));
+
+            var result = await ArchiveExtractor.ExtractAllAsync(folder, settings.DeleteArchivesAfterExtract);
+            _api.Notifications.Remove("HydraTorrent-extract-" + game.Id);
+
+            if (result.ToolMissing)
+            {
+                _api.Notifications.Add(new NotificationMessage(
+                    "HydraTorrent-extract-tool",
+                    ResourceProvider.GetString("LOC_HydraTorrent_ExtractToolMissing"),
+                    NotificationType.Error));
+            }
+            else if (result.Failed.Count > 0)
+            {
+                _api.Notifications.Add(new NotificationMessage(
+                    "HydraTorrent-extract-failed-" + game.Id,
+                    string.Format(ResourceProvider.GetString("LOC_HydraTorrent_ExtractFailed"), game.Name, string.Join(", ", result.Failed)),
+                    NotificationType.Error));
+            }
+
+            HydraTorrent.logger.Info($"[Extract] {game.Name}: {result.Extracted}/{result.Archives.Count} archive(s) extracted");
+        }
+
+        private Task<string> GetActualDownloadPathAsync(string baseDownloadPath, string torrentHash)
         {
             try
             {
                 if (string.IsNullOrEmpty(torrentHash))
-                    return baseDownloadPath;
+                    return Task.FromResult(baseDownloadPath);
 
-                var client = await _clientFactory.CreateClientAsync();
-                if (client == null)
-                    return baseDownloadPath;
+                // The engine knows exactly where the content went.
+                var status = _downloads.Get(torrentHash);
+                var content = status?.ContentPath;
+                if (!string.IsNullOrEmpty(content) && (Directory.Exists(content) || File.Exists(content)))
+                {
+                    HydraTorrent.logger.Info($"Найдена папка загрузки: {content}");
+                    return Task.FromResult(content);
+                }
 
-                var contents = await client.GetTorrentContentsAsync(torrentHash);
+                var contents = _downloads.GetFiles(torrentHash);
                 if (contents == null || !contents.Any())
-                    return baseDownloadPath;
+                    return Task.FromResult(baseDownloadPath);
 
                 // Находим корневую папку торрента
                 var firstFile = contents.FirstOrDefault();
@@ -242,17 +286,17 @@ namespace HydraTorrent.Services
                         if (Directory.Exists(actualPath))
                         {
                             HydraTorrent.logger.Info($"Найдена корневая папка торрента: {actualPath}");
-                            return actualPath;
+                            return Task.FromResult(actualPath);
                         }
                     }
                 }
 
-                return baseDownloadPath;
+                return Task.FromResult(baseDownloadPath);
             }
             catch (Exception ex)
             {
                 HydraTorrent.logger.Error(ex, $"Ошибка получения реального пути: {ex.Message}");
-                return baseDownloadPath;
+                return Task.FromResult(baseDownloadPath);
             }
         }
 

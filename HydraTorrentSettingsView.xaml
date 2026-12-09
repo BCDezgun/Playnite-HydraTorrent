@@ -9,54 +9,71 @@
         <StackPanel Margin="15">
 
             <!-- ═══════════════════════════════════════════════════════════
-                 qBittorrent Settings
+                 Built-in download engine (torrents + direct downloads)
                  ═══════════════════════════════════════════════════════════ -->
-            <TextBlock Text="{DynamicResource LOC_HydraTorrent_QBittorrentSettings}" 
-                       FontWeight="Bold" FontSize="16" Margin="0,0,0,10"/>
+            <TextBlock Text="{DynamicResource LOC_HydraTorrent_EngineSettings}"
+                       FontWeight="Bold" FontSize="16" Margin="0,0,0,6"/>
 
-            <CheckBox x:Name="chkUseQb" Content="{DynamicResource LOC_HydraTorrent_UseQbittorrent}"
-                      IsChecked="{Binding Settings.UseQbittorrent}" Margin="0,0,0,15"/>
+            <TextBlock Text="{DynamicResource LOC_HydraTorrent_EngineSettingsDesc}"
+                       FontSize="12" Foreground="#888" TextWrapping="Wrap" Margin="0,0,0,8"/>
 
-            <Grid Margin="0,0,0,10">
+            <TextBlock x:Name="txtEngineStatus" FontSize="12" Margin="0,0,0,12" TextWrapping="Wrap"/>
+
+            <Grid Margin="0,0,0,8">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <TextBlock Text="{DynamicResource LOC_HydraTorrent_Host}" VerticalAlignment="Center" Width="120"/>
-                <TextBox Grid.Column="1" Text="{Binding Settings.QBittorrentHost}"/>
-            </Grid>
-
-            <Grid Margin="0,0,0,10">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="240"/>
                     <ColumnDefinition Width="100"/>
-                </Grid.ColumnDefinitions>
-                <TextBlock Text="{DynamicResource LOC_HydraTorrent_Port}" VerticalAlignment="Center" Width="120"/>
-                <TextBox Grid.Column="1" Text="{Binding Settings.QBittorrentPort}"/>
-            </Grid>
-
-            <Grid Margin="0,0,0,10">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock Text="{DynamicResource LOC_HydraTorrent_Username}" VerticalAlignment="Center" Width="120"/>
-                <TextBox Grid.Column="1" Text="{Binding Settings.QBittorrentUsername}"/>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <TextBlock Grid.Row="0" Text="{DynamicResource LOC_HydraTorrent_ListenPort}" VerticalAlignment="Center"/>
+                <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding Settings.ListenPort}" Margin="0,2"/>
+
+                <TextBlock Grid.Row="1" Text="{DynamicResource LOC_HydraTorrent_MaxDownloadRate}" VerticalAlignment="Center"/>
+                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Settings.MaxDownloadRateKiB}" Margin="0,2"/>
+                <TextBlock Grid.Row="1" Grid.Column="2" Text="{DynamicResource LOC_HydraTorrent_ZeroUnlimited}" Foreground="#888" FontSize="11" VerticalAlignment="Center" Margin="8,0,0,0"/>
+
+                <TextBlock Grid.Row="2" Text="{DynamicResource LOC_HydraTorrent_MaxUploadRate}" VerticalAlignment="Center"/>
+                <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Settings.MaxUploadRateKiB}" Margin="0,2"/>
+                <TextBlock Grid.Row="2" Grid.Column="2" Text="{DynamicResource LOC_HydraTorrent_ZeroUnlimited}" Foreground="#888" FontSize="11" VerticalAlignment="Center" Margin="8,0,0,0"/>
+
+                <TextBlock Grid.Row="3" Text="{DynamicResource LOC_HydraTorrent_MaxConnections}" VerticalAlignment="Center"/>
+                <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding Settings.MaxConnections}" Margin="0,2"/>
+
+                <TextBlock Grid.Row="4" Text="{DynamicResource LOC_HydraTorrent_DirectConnections}" VerticalAlignment="Center"/>
+                <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Settings.DirectDownloadConnections}" Margin="0,2"/>
+                <TextBlock Grid.Row="4" Grid.Column="2" Text="1–16" Foreground="#888" FontSize="11" VerticalAlignment="Center" Margin="8,0,0,0"/>
             </Grid>
 
-            <Grid Margin="0,0,0,20">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <TextBlock Text="{DynamicResource LOC_HydraTorrent_Password}" VerticalAlignment="Center" Width="120"/>
-                <PasswordBox Grid.Column="1" x:Name="txtPassword" PasswordChanged="txtPassword_PasswordChanged"/>
-            </Grid>
+            <CheckBox Content="{DynamicResource LOC_HydraTorrent_EnableDht}" IsChecked="{Binding Settings.EnableDht}" Margin="0,4"/>
+            <CheckBox Content="{DynamicResource LOC_HydraTorrent_EnablePortForwarding}" IsChecked="{Binding Settings.EnablePortForwarding}" Margin="0,4"/>
+            <CheckBox Content="{DynamicResource LOC_HydraTorrent_EnableLpd}" IsChecked="{Binding Settings.EnableLocalPeerDiscovery}" Margin="0,4"/>
+            <CheckBox Content="{DynamicResource LOC_HydraTorrent_AddPublicTrackers}" IsChecked="{Binding Settings.AddPublicTrackers}" Margin="0,4,0,12"/>
 
-            <Button Content="{DynamicResource LOC_HydraTorrent_TestConnection}"
-                    Click="TestConnection_Click"
-                    HorizontalAlignment="Left"
-                    Padding="20,8"/>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                <TextBlock Text="{DynamicResource LOC_HydraTorrent_PreferredMethod}" VerticalAlignment="Center" Width="240"/>
+                <ComboBox Width="200" SelectedIndex="{Binding Settings.PreferredDownloadMethodIndex}">
+                    <ComboBoxItem Content="{DynamicResource LOC_HydraTorrent_PreferAsk}"/>
+                    <ComboBoxItem Content="{DynamicResource LOC_HydraTorrent_PreferTorrent}"/>
+                    <ComboBoxItem Content="{DynamicResource LOC_HydraTorrent_PreferDirect}"/>
+                </ComboBox>
+            </StackPanel>
+            <TextBlock Text="{DynamicResource LOC_HydraTorrent_PreferredMethodDesc}"
+                       FontSize="11" Foreground="#888" TextWrapping="Wrap" Margin="0,0,0,12"/>
+
+            <CheckBox x:Name="ChkAutoExtract" Content="{DynamicResource LOC_HydraTorrent_AutoExtract}"
+                      IsChecked="{Binding Settings.AutoExtractArchives}" Margin="0,4"/>
+            <CheckBox Content="{DynamicResource LOC_HydraTorrent_DeleteArchives}"
+                      IsChecked="{Binding Settings.DeleteArchivesAfterExtract}"
+                      IsEnabled="{Binding IsChecked, ElementName=ChkAutoExtract}" Margin="20,4,0,4"/>
+            <TextBlock x:Name="txtExtractorStatus" FontSize="11" Foreground="#888" TextWrapping="Wrap" Margin="20,0,0,0"/>
 
             <!-- ═══════════════════════════════════════════════════════════
                  Download Path Settings

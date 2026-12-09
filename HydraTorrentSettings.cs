@@ -1,6 +1,7 @@
 ﻿using HydraTorrent.Services;
 using Playnite.SDK;
 using Playnite.SDK.Data;
+using System;
 using System.Collections.Generic;
 
 namespace HydraTorrent
@@ -26,36 +27,79 @@ namespace HydraTorrent
         Ratio_3_0 = 4    // 3.0
     }
 
+    /// <summary>Which link to use when a release offers both a torrent and direct downloads.</summary>
+    public enum PreferredDownloadMethod
+    {
+        Ask = 0,
+        Torrent = 1,
+        Direct = 2
+    }
+
     public class HydraTorrentSettings : ObservableObject
     {
         // ────────────────────────────────────────────────────────────────
-        // qBittorrent
+        // Built-in download engine (replaces qBittorrent)
         // ────────────────────────────────────────────────────────────────
-        private string qbHost = "127.0.0.1";
-        private int qbPort = 8080;
-        private string qbUsername = "admin";
-        private string qbPassword = "";
-        private bool useQbittorrent = true;
+        private int listenPort = 50412;
+        private int maxDownloadRateKiB = 0;
+        private int maxUploadRateKiB = 0;
+        private int maxConnections = 200;
+        private bool enableDht = true;
+        private bool enablePortForwarding = true;
+        private bool enableLocalPeerDiscovery = true;
+        private bool addPublicTrackers = true;
+        private int directDownloadConnections = 4;
+        private int preferredDownloadMethodIndex = (int)PreferredDownloadMethod.Ask;
+        private bool autoExtractArchives = true;
+        private bool deleteArchivesAfterExtract = false;
 
-        public string QBittorrentHost { get => qbHost; set => SetValue(ref qbHost, value); }
-        public int QBittorrentPort { get => qbPort; set => SetValue(ref qbPort, value); }
-        public string QBittorrentUsername { get => qbUsername; set => SetValue(ref qbUsername, value); }
-        public string QBittorrentPassword
+        /// <summary>TCP/UDP port for incoming BitTorrent and DHT traffic.</summary>
+        public int ListenPort { get => listenPort; set => SetValue(ref listenPort, Math.Max(0, Math.Min(65535, value))); }
+
+        /// <summary>KiB/s, 0 = unlimited.</summary>
+        public int MaxDownloadRateKiB { get => maxDownloadRateKiB; set => SetValue(ref maxDownloadRateKiB, Math.Max(0, value)); }
+
+        /// <summary>KiB/s, 0 = unlimited.</summary>
+        public int MaxUploadRateKiB { get => maxUploadRateKiB; set => SetValue(ref maxUploadRateKiB, Math.Max(0, value)); }
+
+        public int MaxConnections { get => maxConnections; set => SetValue(ref maxConnections, Math.Max(10, value)); }
+        public bool EnableDht { get => enableDht; set => SetValue(ref enableDht, value); }
+        public bool EnablePortForwarding { get => enablePortForwarding; set => SetValue(ref enablePortForwarding, value); }
+        public bool EnableLocalPeerDiscovery { get => enableLocalPeerDiscovery; set => SetValue(ref enableLocalPeerDiscovery, value); }
+        public bool AddPublicTrackers { get => addPublicTrackers; set => SetValue(ref addPublicTrackers, value); }
+
+        /// <summary>Parallel connections per direct-download file (1–16).</summary>
+        public int DirectDownloadConnections
         {
-            get => SecureStorage.Unprotect(qbPassword);
-            set
-            {
-                if (SecureStorage.IsProtected(value))
-                {
-                    qbPassword = value;
-                }
-                else
-                {
-                    SetValue(ref qbPassword, SecureStorage.Protect(value));
-                }
-            }
+            get => directDownloadConnections;
+            set => SetValue(ref directDownloadConnections, Math.Max(1, Math.Min(16, value)));
         }
-        public bool UseQbittorrent { get => useQbittorrent; set => SetValue(ref useQbittorrent, value); }
+
+        /// <summary>Index into <see cref="PreferredDownloadMethod"/> (bound to a ComboBox).</summary>
+        public int PreferredDownloadMethodIndex
+        {
+            get => preferredDownloadMethodIndex;
+            set => SetValue(ref preferredDownloadMethodIndex, value);
+        }
+
+        [DontSerialize]
+        public PreferredDownloadMethod PreferredMethod => (PreferredDownloadMethod)preferredDownloadMethodIndex;
+
+        /// <summary>Extract .zip/.rar/.7z archives after a download, before detecting the game.</summary>
+        public bool AutoExtractArchives { get => autoExtractArchives; set => SetValue(ref autoExtractArchives, value); }
+        public bool DeleteArchivesAfterExtract { get => deleteArchivesAfterExtract; set => SetValue(ref deleteArchivesAfterExtract, value); }
+
+        // ────────────────────────────────────────────────────────────────
+        // Поиск
+        // ────────────────────────────────────────────────────────────────
+        private bool searchUseRegex = false;
+        private bool latestVersionOnly = false;
+
+        /// <summary>Treat the search box as a regular expression matched against release titles.</summary>
+        public bool SearchUseRegex { get => searchUseRegex; set => SetValue(ref searchUseRegex, value); }
+
+        /// <summary>Show only the newest version of each game in search results.</summary>
+        public bool LatestVersionOnly { get => latestVersionOnly; set => SetValue(ref latestVersionOnly, value); }
 
         // ────────────────────────────────────────────────────────────────
         // Пути загрузки
@@ -82,7 +126,7 @@ namespace HydraTorrent
 
         /// <summary>
         /// Оставаться на раздаче после завершения загрузки.
-        /// Если false - торрент сразу удаляется из qBittorrent (файлы сохраняются).
+        /// Если false - торрент сразу удаляется из клиента (файлы сохраняются).
         /// </summary>
         public bool KeepSeedingAfterDownload
         {
@@ -109,7 +153,7 @@ namespace HydraTorrent
         }
 
         /// <summary>
-        /// Автоматически удалять торрент из qBittorrent при достижении порога ratio.
+        /// Автоматически удалять торрент из клиента при достижении порога ratio.
         /// Файлы игры при этом сохраняются.
         /// </summary>
         public bool AutoRemoveAfterSeedRatio
@@ -225,14 +269,16 @@ namespace HydraTorrent
             SettingsView?.SaveSources();
             plugin.SavePluginSettings(Settings);
 
-            // ✅ Сбрасываем кеш клиента при изменении настроек подключения
-            plugin.GetClientFactory()?.Invalidate();
+            // Apply speed limits / port / DHT changes to the running engine.
+            plugin.ApplyDownloadSettings();
         }
 
         public bool VerifySettings(out List<string> errors)
         {
             errors = new List<string>();
-            return true;
+            if (Settings.ListenPort != 0 && (Settings.ListenPort < 1024 || Settings.ListenPort > 65535))
+                errors.Add(ResourceProvider.GetString("LOC_HydraTorrent_InvalidPort"));
+            return errors.Count == 0;
         }
     }
 }
