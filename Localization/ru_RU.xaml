@@ -404,7 +404,7 @@
     <sys:String x:Key="LOC_HydraTorrent_CatalogueLoadMore">Загрузить ещё</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_CatalogueLoading">Загрузка игр…</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_CatalogueLoadingSources">Загрузка ваших источников… (только в первый раз)</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_CatalogueShowing">Показано игр: {0} · в Steam по этим фильтрам: {1}</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueShowing">Показано игр: {0} · в каталоге по этим фильтрам: {1}</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_CatalogueEmpty">Нет игр по этим фильтрам</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_CatalogueNothingYet">Среди проверенных игр нет ни одной из ваших источников. Прокрутите вниз или нажмите «Загрузить ещё».</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_CatalogueError">Не удалось загрузить каталог: {0}</sys:String>

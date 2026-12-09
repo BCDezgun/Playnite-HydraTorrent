@@ -160,8 +160,11 @@ namespace HydraTorrent.Views
         private List<FilterOption> _options = new List<FilterOption>();
         public IReadOnlyList<FilterOption> Options => _options;
 
-        private ListCollectionView _view;
-        public ICollectionView View => _view;
+        // What the list shows: the options matching the filter box. A plain list rebuilt on each change,
+        // because a WPF collection-view filter is far too slow over 130k developers.
+        private List<FilterOption> _view = new List<FilterOption>();
+        public IReadOnlyList<FilterOption> View => _view;
+        private readonly DispatcherTimer _filterDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
 
         /// <summary>Raised when the user changes the selection.</summary>
         public event Action Changed;
@@ -172,6 +175,7 @@ namespace HydraTorrent.Views
             Title = title;
             Dot = new SolidColorBrush(dot);
             SingleSelect = singleSelect;
+            _filterDebounce.Tick += (s, e) => { _filterDebounce.Stop(); ApplyFilter(); };
             SetOptions(Enumerable.Empty<FilterOption>());
         }
 
@@ -182,9 +186,20 @@ namespace HydraTorrent.Views
             set
             {
                 _filterText = value ?? "";
-                _view.Refresh();
                 OnChanged();
+                // Short lists filter as you type; long ones wait for a pause in typing.
+                if (_options.Count < 2000) ApplyFilter();
+                else { _filterDebounce.Stop(); _filterDebounce.Start(); }
             }
+        }
+
+        private void ApplyFilter()
+        {
+            var f = _filterText.Trim();
+            _view = f.Length == 0
+                ? _options
+                : _options.Where(o => o.Name.IndexOf(f, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+            OnChanged(nameof(View));
         }
 
         private bool _isExpanded = true;
@@ -225,15 +240,10 @@ namespace HydraTorrent.Views
             _silent = false;
 
             _options = list;
-            _view = new ListCollectionView(_options) { Filter = Matches };
             OnChanged(nameof(Options));
-            OnChanged(nameof(View));
+            ApplyFilter();
             RaiseCounts();
         }
-
-        private bool Matches(object o) =>
-            _filterText.Length == 0 ||
-            ((FilterOption)o).Name.IndexOf(_filterText.Trim(), StringComparison.CurrentCultureIgnoreCase) >= 0;
 
         internal void OnOptionToggled(FilterOption option)
         {

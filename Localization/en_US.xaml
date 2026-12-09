@@ -404,7 +404,7 @@
     <sys:String x:Key="LOC_HydraTorrent_CatalogueLoadMore">Load more</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_CatalogueLoading">Loading games…</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_CatalogueLoadingSources">Loading your download sources… (first time only)</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_CatalogueShowing">Showing {0} games · {1} on Steam match these filters</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueShowing">Showing {0} games · {1} in the catalogue match these filters</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_CatalogueEmpty">No games match these filters</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_CatalogueNothingYet">None of the games checked so far are in your sources. Scroll or press &quot;Load more&quot; to keep looking.</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_CatalogueError">Could not load the catalogue: {0}</sys:String>

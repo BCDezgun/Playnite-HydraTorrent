@@ -99,7 +99,7 @@ namespace HydraTorrent.Services
                     }
                 }
 
-                var names = JArray.Parse(json).Select(t => ((string)t)?.Trim())
+                var names = JArray.Parse(json).Select(t => ((string)t)?.Trim().Trim('​', '‌', '‍', '﻿').Trim())
                     .Where(n => !string.IsNullOrEmpty(n) && n.Any(char.IsLetterOrDigit))   // drops "-", "--", …
                     .Distinct(StringComparer.Ordinal)
                     .ToList();
