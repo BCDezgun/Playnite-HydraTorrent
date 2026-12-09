@@ -115,23 +115,20 @@ namespace HydraTorrent.Scrapers
                 return cached.Results;
             }
 
-            var scrapers = new List<JsonSourceScraper>();
-            foreach (var source in _settings.Sources)
-            {
-                if (string.IsNullOrWhiteSpace(source.Url)) continue;
-                string displayName = string.IsNullOrWhiteSpace(source.Name) ? "Источник" : source.Name;
-                var key = displayName + "|" + source.Url.Trim();
-                scrapers.Add(_scrapers.GetOrAdd(key, _ => new JsonSourceScraper(displayName, source.Url.Trim())));
-            }
+            var scrapers = GetScrapers();
 
+            bool anyFailed = false;
             var tasks = scrapers.Select(async s =>
             {
                 try
                 {
-                    return await s.SearchAsync(query, _httpClient, regex);
+                    var found = await s.SearchAsync(query, _httpClient, regex);
+                    if (!s.IsLoaded) anyFailed = true; // download/Cloudflare failure: empty, not "no matches"
+                    return found;
                 }
                 catch (Exception ex)
                 {
+                    anyFailed = true;
                     HydraTorrent.logger.Warn($"Ошибка поиска в источнике: {ex.Message}");
                     return new List<TorrentResult>();
                 }
@@ -139,6 +136,14 @@ namespace HydraTorrent.Scrapers
 
             var resultsArrays = await Task.WhenAll(tasks);
             var results = resultsArrays.SelectMany(r => r).ToList();
+
+            // Don't remember failures or empty answers: a source that was briefly unreachable
+            // (or still loading) would otherwise keep returning nothing for this query for an hour.
+            if (anyFailed || results.Count == 0)
+            {
+                HydraTorrent.logger.Debug($"[SearchCache] Not caching '{cacheKey}' ({results.Count} results, failed={anyFailed})");
+                return results;
+            }
 
             _searchCache[cacheKey] = new CachedResults { Results = results, Timestamp = DateTime.Now };
 
@@ -150,6 +155,53 @@ namespace HydraTorrent.Scrapers
 
             HydraTorrent.logger.Debug($"[SearchCache] Miss for '{cacheKey}' ({results.Count} results, cached)");
             return results;
+        }
+
+        private List<JsonSourceScraper> GetScrapers()
+        {
+            var scrapers = new List<JsonSourceScraper>();
+            if (_settings.Sources == null) return scrapers;
+
+            foreach (var source in _settings.Sources)
+            {
+                if (string.IsNullOrWhiteSpace(source.Url)) continue;
+                string displayName = string.IsNullOrWhiteSpace(source.Name) ? "Source" : source.Name;
+                var key = displayName + "|" + source.Url.Trim();
+                scrapers.Add(_scrapers.GetOrAdd(key, _ => new JsonSourceScraper(displayName, source.Url.Trim())));
+            }
+            return scrapers;
+        }
+
+        /// <summary>Downloads every configured source (each is cached for an hour). Failures are logged, not thrown.</summary>
+        public async Task EnsureSourcesLoadedAsync()
+        {
+            await Task.WhenAll(GetScrapers().Select(async s =>
+            {
+                try { await s.EnsureLoadedAsync(_httpClient).ConfigureAwait(false); }
+                catch (Exception ex) { HydraTorrent.logger.Warn($"[{s.SourceName}] load failed: {ex.Message}"); }
+            })).ConfigureAwait(false);
+        }
+
+        /// <summary>Names of the configured sources, in settings order.</summary>
+        public List<string> SourceNames()
+        {
+            return GetScrapers()
+                .Select(s => s.SourceName)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
+        /// <summary>
+        /// Names of the loaded sources that have a release of this game (whole-title match, see
+        /// JsonSourceScraper.HasRelease). Call EnsureSourcesLoadedAsync first.
+        /// </summary>
+        public List<string> SourcesWithGame(string gameName)
+        {
+            return GetScrapers()
+                .Where(s => s.IsLoaded && s.HasRelease(gameName))
+                .Select(s => s.SourceName)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
         }
 
         public void ClearCache()

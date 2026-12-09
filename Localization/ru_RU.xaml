@@ -58,7 +58,7 @@
          ═══════════════════════════════════════════════════════════════════ -->
     <sys:String x:Key="LOC_HydraTorrent_DownloadManager">Менеджер загрузок</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_Loading">Загрузка...</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_Idle">Ожидание</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_Idle">Пауза</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_NoActiveDownload">Нет активных загрузок</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_Download">Загрузка</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_Upload">Отдача</sys:String>
@@ -377,5 +377,44 @@
     <sys:String x:Key="LOC_HydraTorrent_GameAndTorrentDeleted">Игра и загрузка удалены</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_NoGameId">Этот элемент не связан с игрой в библиотеке.</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_StatsGamesByType">Игры по типу</sys:String>
+
+    <!-- Catalogue, speed units, source validation -->
+    <sys:String x:Key="LOC_HydraTorrent_SpeedKBps">{0} КБ/с</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_SpeedMBps">{0} МБ/с</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_SourceErrNotJson">Файл не является источником (пустой или не JSON)</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_SourceErrNoDownloads">Нет поля &quot;downloads&quot; — это не источник Hydra</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_SourceErrEmpty">В источнике нет раздач</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_SourceErrNoTitle">нет &quot;title&quot;</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_SourceErrNoUris">нет &quot;uris&quot;</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_SourceErrNoUsableLinks">в &quot;uris&quot; нет поддерживаемых ссылок (magnet или прямые)</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_TabCatalogue">Каталог</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueSearchPlaceholder">Поиск игр</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueSortBy">Сортировка</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueSortPopularity">Популярные</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueSortNewest">Новые</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueSortTopRated">С лучшими отзывами</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueSortName">По названию</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueAvailableOnly">Есть в моих источниках</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueAvailableOnlyDesc">Показывать только игры, которые есть хотя бы в одном из ваших источников.</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueReleaseYear">Год выхода</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueGenres">Жанры</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueGenreFilter">Фильтр…</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueGenresSelected">выбрано: {0}</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueClear">Сбросить</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueLoadMore">Загрузить ещё</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueLoading">Загрузка игр…</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueLoadingSources">Загрузка ваших источников… (только в первый раз)</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueShowing">Показано игр: {0} · в Steam по этим фильтрам: {1}</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueEmpty">Нет игр по этим фильтрам</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueNothingYet">Среди проверенных игр нет ни одной из ваших источников. Прокрутите вниз или нажмите «Загрузить ещё».</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueError">Не удалось загрузить каталог: {0}</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueCheckingSources">Проверка источников…</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueNotInSources">Нет в ваших источниках</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueOpenTooltip">Нажмите, чтобы найти раздачи этой игры</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueTags">Метки</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueSources">Источники загрузки</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueDevelopers">Разработчики</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueAvailableCount">доступно: {0}</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueDevelopersHint">Разработчики просмотренных игр. Выберите одного, чтобы увидеть все его игры.</sys:String>
 
 </ResourceDictionary>

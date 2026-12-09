@@ -59,7 +59,10 @@ namespace HydraTorrent
 
         public class TorrentStatusInfo
         {
+            /// <summary>Display text only; check <see cref="IsPaused"/> for state.</summary>
             public string Status { get; set; }
+            /// <summary>Not transferring: paused by the user, stopped or failed.</summary>
+            public bool IsPaused { get; set; }
             public double Progress { get; set; }
             public long DownloadSpeed { get; set; }
             public long UploadSpeed { get; set; }

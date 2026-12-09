@@ -34,7 +34,7 @@
                         <Border CornerRadius="24" BorderBrush="#555" BorderThickness="1"/>
 
                         <!-- Text -->
-                        <TextBlock x:Name="StatusText" Text="Загрузка: 0%"
+                        <TextBlock x:Name="StatusText" Text="0%"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"
                                    FontSize="12" FontWeight="Bold" Foreground="White"/>
                     </Grid>

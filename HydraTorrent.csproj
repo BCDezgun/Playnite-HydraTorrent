@@ -142,9 +142,11 @@
     <Reference Include="PresentationCore" />
 	<Reference Include="Playnite.FullscreenApp">
       <HintPath>C:\Users\Admin\AppData\Local\Playnite\Playnite.FullscreenApp.exe</HintPath>
+      <Private>False</Private>
     </Reference>
     <Reference Include="System.Windows.Interactivity">
       <HintPath>C:\Users\Admin\AppData\Local\Playnite\System.Windows.Interactivity.dll</HintPath>
+      <Private>False</Private>
     </Reference>
     <Reference Include="System.Xml.Linq" />
     <Reference Include="System.Data.DataSetExtensions" />
@@ -200,6 +202,7 @@
     <Compile Include="Services\ServiceContainer.cs" />
     <Compile Include="Services\SteamGridDbService.cs" />
     <Compile Include="Services\SteamMetadataService.cs" />
+    <Compile Include="Services\SteamCatalogueService.cs" />
     <Compile Include="Services\StatisticsManager.cs" />
     <Compile Include="Services\TorrentMonitor.cs" />
     <Compile Include="Views\DownloadProgressView.xaml.cs">
@@ -207,6 +210,9 @@
     </Compile>
     <Compile Include="Views\ExecutableSelectionWindow.xaml.cs">
       <DependentUpon>ExecutableSelectionWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\CatalogueView.xaml.cs">
+      <DependentUpon>CatalogueView.xaml</DependentUpon>
     </Compile>
     <Compile Include="Views\HydraHubView.xaml.cs">
       <DependentUpon>HydraHubView.xaml</DependentUpon>
@@ -256,6 +262,10 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Page Include="Views\CatalogueView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="Views\HydraHubView.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
@@ -272,10 +282,12 @@
   
   <!-- Встраиваем DLL-ки в ресурсы для изоляции зависимостей без изменения IL -->
   <ItemGroup>
-    <EmbeddedResource Include="$(OutputPath)DiscordRPC.dll" Condition="Exists('$(OutputPath)DiscordRPC.dll')">
+    <!-- Taken from packages\, not $(OutputPath): the output folder is empty on a clean build, which
+         silently dropped these and broke the plugin (Toolbox strips Newtonsoft.Json from the .pext). -->
+    <EmbeddedResource Include="packages\DiscordRichPresence.1.0.95\lib\net35\DiscordRPC.dll">
       <LogicalName>HydraTorrent.DiscordRPC.dll</LogicalName>
     </EmbeddedResource>
-    <EmbeddedResource Include="$(OutputPath)Newtonsoft.Json.dll" Condition="Exists('$(OutputPath)Newtonsoft.Json.dll')">
+    <EmbeddedResource Include="packages\Newtonsoft.Json.13.0.3\lib\net45\Newtonsoft.Json.dll">
       <LogicalName>HydraTorrent.Newtonsoft.Json.dll</LogicalName>
     </EmbeddedResource>
   </ItemGroup>

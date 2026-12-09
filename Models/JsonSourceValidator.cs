@@ -21,19 +21,19 @@ namespace HydraTorrent.Models
 
             if (root == null)
             {
-                result.Errors.Add("JSON root is null — неверный формат источника");
+                result.Errors.Add(Msg("SourceErrNotJson", "The file is not a valid source (empty or not JSON)"));
                 return result;
             }
 
             if (root.Downloads == null)
             {
-                result.Errors.Add("Отсутствует поле 'downloads' — неверный формат источника");
+                result.Errors.Add(Msg("SourceErrNoDownloads", "The 'downloads' field is missing; this is not a Hydra source"));
                 return result;
             }
 
             if (root.Downloads.Count == 0)
             {
-                result.Errors.Add("Список 'downloads' пуст");
+                result.Errors.Add(Msg("SourceErrEmpty", "The source has no downloads"));
                 return result;
             }
 
@@ -54,17 +54,28 @@ namespace HydraTorrent.Models
             !string.IsNullOrWhiteSpace(uri) &&
             (uri.TrimStart().StartsWith("magnet:", StringComparison.OrdinalIgnoreCase) || HosterResolver.IsDownloadable(uri));
 
+        /// <summary>Localized message, with an English fallback when no Playnite resources are loaded (tests, tools).</summary>
+        private static string Msg(string key, string fallback)
+        {
+            try
+            {
+                var s = Playnite.SDK.ResourceProvider.GetString("LOC_HydraTorrent_" + key);
+                return string.IsNullOrEmpty(s) || s.StartsWith("<!") ? fallback : s;
+            }
+            catch { return fallback; }
+        }
+
         private static bool ValidateItem(HydraRepack item, List<string> errors)
         {
             var itemErrors = new List<string>();
 
             if (string.IsNullOrWhiteSpace(item.Title))
-                itemErrors.Add("Отсутствует 'title'");
+                itemErrors.Add(Msg("SourceErrNoTitle", "missing 'title'"));
 
             if (item.Uris == null || !item.Uris.Any())
-                itemErrors.Add("Отсутствует 'uris'");
+                itemErrors.Add(Msg("SourceErrNoUris", "missing 'uris'"));
             else if (!item.Uris.Any(IsUsableUri))
-                itemErrors.Add("Нет поддерживаемых ссылок (magnet / прямые) в 'uris'");
+                itemErrors.Add(Msg("SourceErrNoUsableLinks", "no supported links (magnet or direct) in 'uris'"));
 
             if (itemErrors.Count > 0)
             {

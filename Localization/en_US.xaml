@@ -19,7 +19,7 @@
     <sys:String x:Key="LOC_HydraTorrent_SearchPlaceholder">Enter game name and press Search</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_SearchButton">Search</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_Searching">🔎 Searching «{0}»...</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_EnterGameName">Enter game name!</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_EnterGameName">Enter a game name</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_SourcesNotConfigured">No repack sources configured. Check settings.</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_NoResults">Nothing found 😔</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_ResultsFound">Found: {0}</sys:String>
@@ -57,8 +57,8 @@
          DOWNLOAD MANAGER
          ═══════════════════════════════════════════════════════════════════ -->
     <sys:String x:Key="LOC_HydraTorrent_DownloadManager">Download Manager</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_Loading">Loading...</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_Idle">Idle</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_Loading">Downloading</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_Idle">Paused</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_NoActiveDownload">No active downloads</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_Download">Download</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_Upload">Upload</sys:String>
@@ -85,7 +85,7 @@
     <sys:String x:Key="LOC_HydraTorrent_MoveToBottom">Move to bottom</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_MoveUp">Move up</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_MoveDown">Move down</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_ForceStart">Start download this game</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_ForceStart">Start downloading this game</sys:String>
 
     <!-- ═══════════════════════════════════════════════════════════════════
          COMPLETED DOWNLOADS
@@ -103,7 +103,7 @@
     <sys:String x:Key="LOC_HydraTorrent_StatusConfigured">Configured</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_StatusPendingSetup">Pending setup</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_StatusSeeding">Seeding</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_StatusRemovedFromClient">Removed from client</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_StatusRemovedFromClient">Removed from engine</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_StatusDownloading">Downloading</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_StatusPaused">Paused</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_StatusQueued">Queued</sys:String>
@@ -142,9 +142,9 @@
     <sys:String x:Key="LOC_HydraTorrent_Delete">Delete</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_ConfirmDeleteTorrent">Delete download '{0}' and all downloaded files?</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_ConfirmDeleteGame">Remove game from library? Files will remain on disk.</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_DeleteTorrentAndFiles">Delete torrent and files</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_DeleteTorrentAndFiles">Delete download and files</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_SettingsMenu">Actions menu</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_DeleteTorrentTitle">Delete Torrent</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_DeleteTorrentTitle">Delete Download</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_DeleteFromLibraryTitle">Remove from Library</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_ConfirmDeleteLibrary">Do you want to remove the game from your Playnite library?</sys:String>
 
@@ -159,11 +159,11 @@
     <sys:String x:Key="LOC_HydraTorrent_DownloadCompleted">Download completed</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_DownloadError">Download error: {0}</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_DownloadErrorConnect">Download error: the download engine is not running.</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_TorrentRemovedRatio">Torrent removed from client: {0} (ratio: {1})</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_TorrentDeletedGameKept">Torrent deleted, game kept in library</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_ConfirmForceStart">Start «{0}»? Current active download will be paused.</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_TorrentRemovedRatio">Seeding finished, removed from the engine: {0} (ratio: {1})</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_TorrentDeletedGameKept">Download deleted, game kept in library</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_ConfirmForceStart">Start «{0}» now? The current download will be paused.</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_ForceStartTitle">Force Start</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_TorrentDeletedDataSaved">Torrent for "{0}" has been removed, the data in the library has been saved.</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_TorrentDeletedDataSaved">The download for &quot;{0}&quot; was removed. The game stays in your library.</sys:String>
 
     <!-- ═══════════════════════════════════════════════════════════════════
          INSTALLATION
@@ -181,7 +181,7 @@
     <sys:String x:Key="LOC_HydraTorrent_DuplicateWarning_Queued">This game is already in queue (position {0})</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_DuplicateWarning_Completed">This game was already downloaded. Check completed list.</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_DuplicateWarning_Generic">This game already exists in the system.</sys:String>
-    <sys:String x:Key="LOC_HydraTorrent_GameAlreadyExists">Game '{0}' already exists in library. Add another copy?</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_GameAlreadyExists">&quot;{0}&quot; is already in your library. Add another copy?</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_EditGameName">Edit game name</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_GameNameTitle">Game Name</sys:String>
 
@@ -377,5 +377,44 @@
     <sys:String x:Key="LOC_HydraTorrent_GameAndTorrentDeleted">Game and download deleted</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_NoGameId">This item is not linked to a game in the library.</sys:String>
     <sys:String x:Key="LOC_HydraTorrent_StatsGamesByType">Games by type</sys:String>
+
+    <!-- Catalogue, speed units, source validation -->
+    <sys:String x:Key="LOC_HydraTorrent_SpeedKBps">{0} KB/s</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_SpeedMBps">{0} MB/s</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_SourceErrNotJson">The file is not a valid source (empty or not JSON)</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_SourceErrNoDownloads">The &quot;downloads&quot; field is missing; this is not a Hydra source</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_SourceErrEmpty">The source has no downloads</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_SourceErrNoTitle">missing &quot;title&quot;</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_SourceErrNoUris">missing &quot;uris&quot;</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_SourceErrNoUsableLinks">no supported links (magnet or direct) in &quot;uris&quot;</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_TabCatalogue">Catalogue</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueSearchPlaceholder">Search games</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueSortBy">Sort by</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueSortPopularity">Popularity</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueSortNewest">Newest</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueSortTopRated">Top rated</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueSortName">Name</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueAvailableOnly">Available in my sources</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueAvailableOnlyDesc">Only show games that at least one of your download sources has.</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueReleaseYear">Release year</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueGenres">Genres</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueGenreFilter">Filter…</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueGenresSelected">{0} selected</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueClear">Clear</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueLoadMore">Load more</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueLoading">Loading games…</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueLoadingSources">Loading your download sources… (first time only)</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueShowing">Showing {0} games · {1} on Steam match these filters</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueEmpty">No games match these filters</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueNothingYet">None of the games checked so far are in your sources. Scroll or press &quot;Load more&quot; to keep looking.</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueError">Could not load the catalogue: {0}</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueCheckingSources">Checking your sources…</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueNotInSources">Not in your sources</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueOpenTooltip">Click to find releases of this game</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueTags">Tags</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueSources">Download sources</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueDevelopers">Developers</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueAvailableCount">{0} available</sys:String>
+    <sys:String x:Key="LOC_HydraTorrent_CatalogueDevelopersHint">Developers of the games browsed so far. Pick one to list all of their games.</sys:String>
 
 </ResourceDictionary>

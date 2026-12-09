@@ -29,7 +29,15 @@ namespace HydraTorrent.Services.Downloads
             "udp://exodus.desync.com:6969/announce",
             "udp://explodie.org:6969/announce",
             "udp://tracker.theoks.net:6969/announce",
-            "udp://tracker.dler.org:6969/announce"
+            "udp://tracker.dler.org:6969/announce",
+            "udp://tracker.tiny-vps.com:6969/announce",
+            "udp://tracker.moeking.me:6969/announce",
+            "udp://opentracker.io:6969/announce",
+            "udp://tracker.qu.ax:6969/announce",
+            "udp://retracker01-msk-virt.corbina.net:80/announce",
+            // HTTP fallbacks for networks that block UDP.
+            "http://tracker.opentrackr.org:1337/announce",
+            "https://tracker.tamersunion.org:443/announce"
         };
 
         private class Entry
@@ -166,6 +174,12 @@ namespace HydraTorrent.Services.Downloads
                 MaximumConnections = o.MaxConnections,
                 MaximumDownloadRate = o.MaxDownloadRateKiB * 1024,
                 MaximumUploadRate = o.MaxUploadRateKiB * 1024,
+
+                // Throughput tuning. MonoTorrent's defaults are conservative: only 8 connection attempts
+                // in flight, so with the many dead addresses trackers/DHT hand out, finding live peers takes
+                // minutes. A 5 MB write cache also makes fast downloads stall on disk writes.
+                MaximumHalfOpenConnections = 40,
+                DiskCacheBytes = 64 * 1024 * 1024,
             };
 
             b.ListenEndPoints = new Dictionary<string, IPEndPoint>
@@ -235,7 +249,9 @@ namespace HydraTorrent.Services.Downloads
             {
                 AllowDht = _options.EnableDht,
                 AllowPeerExchange = true,
-                CreateContainingDirectory = true
+                CreateContainingDirectory = true,
+                // Default is 60 peers per torrent; let one download use the whole engine budget.
+                MaximumConnections = _options.MaxConnections
             }.ToSettings();
 
             // If the engine already knows this torrent (re-add after a removal race), reuse it.

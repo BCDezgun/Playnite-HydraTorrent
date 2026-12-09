@@ -168,7 +168,7 @@ namespace HydraTorrent
                     Text = entry.Url,
                     Margin = new Thickness(0, 0, 10, 0),
                     VerticalContentAlignment = VerticalAlignment.Center,
-                    Tag = "Введите URL JSON-источника..."
+                    Tag = Playnite.SDK.ResourceProvider.GetString("LOC_HydraTorrent_SourceHint")
                 };
 
                 _urlBox.TextChanged += (s, e) =>
@@ -197,7 +197,7 @@ namespace HydraTorrent
                     Width = 30,
                     Height = 25,
                     Foreground = System.Windows.Media.Brushes.Red,
-                    ToolTip = "Удалить источник"
+                    ToolTip = Playnite.SDK.ResourceProvider.GetString("LOC_HydraTorrent_RemoveSource")
                 };
 
                 _removeBtn.Click += (s, e) => onRemove(this);

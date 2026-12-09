@@ -388,6 +388,12 @@
                 </Grid>
             </TabItem>
 
+            <TabItem x:Name="tabCatalogue" Header="{DynamicResource LOC_HydraTorrent_TabCatalogue}" Cursor="Hand">
+                <!-- Filled in code: a typed XAML element would generate "HydraTorrent.Views.CatalogueView",
+                     which the compiler resolves against the HydraTorrent plugin class. -->
+                <ContentControl x:Name="catalogueHost"/>
+            </TabItem>
+
             <TabItem x:Name="tabDownloads" Header="{DynamicResource LOC_HydraTorrent_TabDownloads}" Cursor="Hand">
                 <Grid Background="Transparent">
                     <Grid.RowDefinitions>
@@ -478,7 +484,7 @@
                                                        FontSize="11"
                                                        FontWeight="Bold"/>
                                             <TextBlock x:Name="lblCurrentSpeed"
-                   Text="0 Кбит/с"
+                   Text="—"
                    Foreground="#4FC3F7"
                    FontSize="18"/>
                                         </StackPanel>
@@ -490,7 +496,7 @@
                                                        FontSize="11"
                                                        FontWeight="Bold"/>
                                             <TextBlock x:Name="lblMaxSpeed"
-                   Text="0 Кбит/с"
+                   Text="—"
                    Foreground="#4FC3F7"
                    FontSize="18"/>
                                         </StackPanel>
@@ -505,7 +511,7 @@
                    FontSize="11"
                    FontWeight="Bold"/>
                                             <TextBlock x:Name="lblCurrentUploadSpeed"
-                   Text="0 Кбит/с"
+                   Text="—"
                    Foreground="#2ECC71"
                    FontSize="18"/>
                                         </StackPanel>
@@ -519,7 +525,7 @@
                    FontSize="11"
                    FontWeight="Bold"/>
                                             <TextBlock x:Name="lblMaxUploadSpeed"
-                   Text="0 Кбит/с"
+                   Text="—"
                    Foreground="#2ECC71"
                    FontSize="18"/>
                                         </StackPanel>
@@ -537,7 +543,7 @@
                                                      BorderThickness="0"/>
 
                                         <Grid Margin="0,8,0,0">
-                                            <TextBlock x:Name="lblDownloadedAmount" Text="0 ГБ / 0 ГБ" 
+                                            <TextBlock x:Name="lblDownloadedAmount" Text="" 
                                                        Foreground="#AAA" FontSize="11"/>
                                             <TextBlock x:Name="lblETA" Text="{DynamicResource LOC_HydraTorrent_NoETA}"  Foreground="#AAA" 
                                                        FontSize="11" HorizontalAlignment="Right"/>

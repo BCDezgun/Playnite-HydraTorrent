@@ -516,20 +516,24 @@ namespace HydraTorrent.Services
         // Обновление прогресса одной игры
         // ────────────────────────────────────────────────────────────────
 
-        /// <summary>
-        /// Status text for LiveStatus. The UI looks for "Загрузка" / "Пауза" markers, so keep them.
-        /// </summary>
+        /// <summary>True when the download is not transferring (paused, stopped or failed).</summary>
+        public static bool IsPausedState(DownloadStatus torrent) =>
+            torrent.State == DownloadState.Error || (!torrent.IsActive && !torrent.IsComplete);
+
+        /// <summary>Localized, human-readable status for LiveStatus. Display only: use IsPausedState for logic.</summary>
         public static string BuildStatusText(DownloadStatus torrent)
         {
-            double percent = torrent.Progress * 100;
+            string L(string key) => Playnite.SDK.ResourceProvider.GetString("LOC_HydraTorrent_" + key);
+            string percent = (torrent.Progress * 100).ToString("F1");
 
             if (torrent.State == DownloadState.Error)
-                return $"Загрузка: Пауза — {torrent.Error}";
+                return string.Format(L("DownloadError"), torrent.Error);
             if (torrent.IsComplete)
-                return "Загрузка: Завершена";
+                return L("StatusCompleted");
             if (torrent.IsActive)
-                return $"Загрузка: {percent:F1}% ({torrent.DownloadSpeed / 1024.0 / 1024.0:F1} МБ/с)";
-            return $"Загрузка: Пауза ({percent:F1}%)";
+                return string.Format(L("DownloadProgressText"), percent,
+                    (torrent.DownloadSpeed / 1024.0 / 1024.0).ToString("F1"));
+            return string.Format(L("PausedProgressText"), percent);
         }
 
         private void UpdateGameProgress(Game game, DownloadStatus torrent)
@@ -548,6 +552,7 @@ namespace HydraTorrent.Services
             {
                 Progress = torrent.Progress,
                 Status = BuildStatusText(torrent),
+                IsPaused = IsPausedState(torrent),
                 DownloadSpeed = torrent.DownloadSpeed,
                 UploadSpeed = torrent.UploadSpeed,
                 TotalSize = torrent.TotalSize ?? 0,
