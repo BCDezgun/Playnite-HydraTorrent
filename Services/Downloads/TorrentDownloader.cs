@@ -178,8 +178,14 @@ namespace HydraTorrent.Services.Downloads
                 // Throughput tuning. MonoTorrent's defaults are conservative: only 8 connection attempts
                 // in flight, so with the many dead addresses trackers/DHT hand out, finding live peers takes
                 // minutes. A 5 MB write cache also makes fast downloads stall on disk writes.
-                MaximumHalfOpenConnections = 40,
-                DiskCacheBytes = 64 * 1024 * 1024,
+                MaximumHalfOpenConnections = 60,
+                // Big writes in one go: matters most for very large games (100 GB+).
+                DiskCacheBytes = 256 * 1024 * 1024,
+                // Give up on dead addresses after 5 s instead of 10, so live peers are found sooner.
+                ConnectionTimeout = TimeSpan.FromSeconds(5),
+                // A block requested from a peer that stops answering is re-requested elsewhere after
+                // 15 s instead of 40, so one stalled peer doesn't hold pieces back.
+                StaleRequestTimeout = TimeSpan.FromSeconds(15),
             };
 
             b.ListenEndPoints = new Dictionary<string, IPEndPoint>
@@ -251,7 +257,11 @@ namespace HydraTorrent.Services.Downloads
                 AllowPeerExchange = true,
                 CreateContainingDirectory = true,
                 // Default is 60 peers per torrent; let one download use the whole engine budget.
-                MaximumConnections = _options.MaxConnections
+                MaximumConnections = _options.MaxConnections,
+                // Peers send most to those who send to them (tit-for-tat). The default of 8 upload slots
+                // wastes a fast upload line; 30 earns more peers' unchoke, i.e. faster downloads. With a
+                // low upload limit set, more slots would only split it thinner, so keep the default.
+                UploadSlots = _options.MaxUploadRateKiB == 0 || _options.MaxUploadRateKiB >= 2048 ? 30 : 8
             }.ToSettings();
 
             // If the engine already knows this torrent (re-add after a removal race), reuse it.
