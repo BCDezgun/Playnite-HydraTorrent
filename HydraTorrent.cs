@@ -1,13 +1,13 @@
 using HydraTorrent.Models;
 using HydraTorrent.Scrapers;
 using HydraTorrent.Services;
+using HydraTorrent.Services.Downloads;
 using HydraTorrent.Views;
 using Newtonsoft.Json;
 using Playnite.SDK;
 using Playnite.SDK.Events;
 using Playnite.SDK.Models;
 using Playnite.SDK.Plugins;
-using QBittorrent.Client;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -37,7 +37,7 @@ namespace HydraTorrent
 
         private ServiceContainer _services;
         private ScraperService _scraperService;
-        private QBittorrentClientFactory _clientFactory;
+        private DownloadManager _downloads;
         private TorrentMonitor _monitor;
         private Playnite_HydraTorrent.Views.DownloadProgressView downloadProgressView;
 
@@ -45,7 +45,9 @@ namespace HydraTorrent
 
         public CompletedManager GetCompletedManager() => _services.Resolve<ICompletedManager>() as CompletedManager;
         public StatisticsManager GetStatisticsManager() => _services.Resolve<IStatisticsManager>() as StatisticsManager;
-        public QBittorrentClientFactory GetClientFactory() => _clientFactory;
+        /// <summary>Built-in torrent + direct download engine.</summary>
+        public DownloadManager Downloads => _downloads;
+        public TorrentMonitor Monitor => _monitor;
 
         // ────────────────────────────────────────────────────────────────
         // Очередь загрузок
@@ -57,7 +59,10 @@ namespace HydraTorrent
 
         public class TorrentStatusInfo
         {
+            /// <summary>Display text only; check <see cref="IsPaused"/> for state.</summary>
             public string Status { get; set; }
+            /// <summary>Not transferring: paused by the user, stopped or failed.</summary>
+            public bool IsPaused { get; set; }
             public double Progress { get; set; }
             public long DownloadSpeed { get; set; }
             public long UploadSpeed { get; set; }
@@ -76,11 +81,14 @@ namespace HydraTorrent
             AppDomain.CurrentDomain.AssemblyResolve += ResolveAssembly;
             
             settings = new HydraTorrentSettingsViewModel(this);
-            _clientFactory = new QBittorrentClientFactory(settings.Settings);
+            _downloads = new DownloadManager(
+                Path.Combine(GetPluginUserDataPath(), "Engine"),
+                DownloadEngineOptions.From(settings.Settings),
+                logger);
             _scraperService = new ScraperService(settings.Settings);
 
             _services = new ServiceContainer();
-            _services.RegisterInstance(_clientFactory);
+            _services.RegisterInstance<IDownloadClient>(_downloads);
             _services.RegisterInstance<HydraTorrent>(this);
             _services.RegisterInstance<IPlayniteAPI>(api);
 
@@ -126,13 +134,26 @@ namespace HydraTorrent
             
             if (assemblyName == "DiscordRPC")
                 resourceName = "HydraTorrent.DiscordRPC.dll";
-            else if (assemblyName == "QBittorrent.Client")
-                resourceName = "HydraTorrent.QBittorrent.Client.dll";
             else if (assemblyName == "Newtonsoft.Json")
                 resourceName = "HydraTorrent.Newtonsoft.Json.dll";
-            
+
             if (string.IsNullOrEmpty(resourceName))
+            {
+                // Dependencies shipped next to the plugin (MonoTorrent, ReusableTasks, …) can be
+                // requested with an older version than the copy we ship; load ours regardless.
+                try
+                {
+                    var dir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+                    var candidate = Path.Combine(dir, assemblyName + ".dll");
+                    if (File.Exists(candidate))
+                        return Assembly.LoadFrom(candidate);
+                }
+                catch (Exception ex)
+                {
+                    logger.Warn($"Could not resolve {args.Name}: {ex.Message}");
+                }
                 return null;
+            }
 
             // Загружаем сборку из ресурсов
             using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resourceName))
@@ -263,13 +284,8 @@ namespace HydraTorrent
                     pausedGame.QueueStatus = "Downloading";
                     SaveQueue();
 
-                    var qb = settings.Settings;
-                    var url = new Uri($"http://{qb.QBittorrentHost}:{qb.QBittorrentPort}");
-                    using (var client = new QBittorrentClient(url))
-                    {
-                        await client.LoginAsync(qb.QBittorrentUsername, qb.QBittorrentPassword ?? "");
-                        await client.ResumeAsync(pausedGame.TorrentHash);
-                    }
+                    var pausedId = await EnsureInEngineAsync(pausedGame);
+                    await _downloads.ResumeAsync(pausedId);
 
                     var game = PlayniteApi.Database.Games.Get(pausedGame.GameId.Value);
                     if (game != null)
@@ -320,13 +336,8 @@ namespace HydraTorrent
                 RecalculateQueuePositions();
                 SaveQueue();
 
-                var qb2 = settings.Settings;
-                var url2 = new Uri($"http://{qb2.QBittorrentHost}:{qb2.QBittorrentPort}");
-                using (var client2 = new QBittorrentClient(url2))
-                {
-                    await client2.LoginAsync(qb2.QBittorrentUsername, qb2.QBittorrentPassword ?? "");
-                    await client2.ResumeAsync(nextQueued.TorrentHash);
-                }
+                var nextId = await EnsureInEngineAsync(nextQueued);
+                await _downloads.ResumeAsync(nextId);
 
                 var game2 = PlayniteApi.Database.Games.Get(nextQueued.GameId.Value);
                 if (game2 != null)
@@ -396,7 +407,7 @@ namespace HydraTorrent
             await _queueLock.WaitAsync();
             try
             {
-                if (game == null || torrentData == null || string.IsNullOrEmpty(torrentData.Magnet)) return;
+                if (game == null || torrentData == null) return;
 
                 var existingInQueue = DownloadQueue.FirstOrDefault(q => q.GameId == game.Id);
                 if (existingInQueue != null)
@@ -415,8 +426,11 @@ namespace HydraTorrent
                 }
 
                 var activeDownload = GetActiveDownload();
-                var hash = ExtractHashFromMagnet(torrentData.Magnet);
 
+                var option = ChooseDownloadOption(torrentData);
+                if (option == null) return;
+
+                var hash = DownloadManager.PredictId(option.Uris);
                 if (string.IsNullOrEmpty(hash))
                 {
                     PlayniteApi.Dialogs.ShowErrorMessage(
@@ -425,6 +439,8 @@ namespace HydraTorrent
                     return;
                 }
 
+                torrentData.DownloadUris = option.Uris;
+                torrentData.ChosenMethod = option.Method.ToString();
                 torrentData.TorrentHash = hash;
                 var completedMgr = Resolve<ICompletedManager>();
                 var removedHashesMgr = completedMgr?.GetRemovedHashesManager();
@@ -453,22 +469,15 @@ namespace HydraTorrent
 
                 try
                 {
-                    var url = new Uri($"http://{qb.QBittorrentHost}:{qb.QBittorrentPort}");
-                    using (var client = new QBittorrentClient(url))
-                    {
-                        await client.LoginAsync(qb.QBittorrentUsername, qb.QBittorrentPassword ?? "");
-
                         bool shouldBePaused = activeDownload != null;
 
-                        var request = new AddTorrentsRequest
+                        torrentData.TorrentHash = await _downloads.AddAsync(new DownloadRequest
                         {
-                            Paused = shouldBePaused,
-                            DownloadFolder = finalPath
-                        };
-                        request.TorrentUrls.Add(new Uri(torrentData.Magnet));
-                        await client.AddTorrentsAsync(request);
-
-                        await Task.Delay(2000);
+                            Uris = option.Uris,
+                            SavePath = finalPath,
+                            DisplayName = game.Name,
+                            StartPaused = shouldBePaused
+                        });
 
                         if (shouldBePaused)
                         {
@@ -523,11 +532,10 @@ namespace HydraTorrent
                         game.IsInstalling = true;
                         PlayniteApi.Database.Games.Update(game);
                         onResult?.Invoke(true);
-                    }
                 }
                 catch (Exception ex)
                 {
-                    logger.Error(ex, "qBittorrent error");
+                    logger.Error(ex, "Download engine error");
                     PlayniteApi.Dialogs.ShowErrorMessage(
                         string.Format(ResourceProvider.GetString("LOC_HydraTorrent_DownloadError"), ex.Message),
                         ResourceProvider.GetString("LOC_HydraTorrent_Error"));
@@ -554,13 +562,115 @@ namespace HydraTorrent
             return (window.ShowDialog() == true) ? windowView.SelectedPath : null;
         }
 
-        private string ExtractHashFromMagnet(string magnet)
+        /// <summary>
+        /// Picks the torrent or a direct-download hoster for a release, following the
+        /// "preferred download method" setting and asking when there is a real choice.
+        /// Returns null if the user cancels or nothing is downloadable.
+        /// </summary>
+        private DownloadOption ChooseDownloadOption(TorrentResult data)
         {
-            if (MagnetLinkValidator.Validate(magnet, out var hash))
+            var options = DownloadOption.FromUris(data.AllUris);
+            if (options.Count == 0)
             {
-                return hash;
+                PlayniteApi.Dialogs.ShowErrorMessage(
+                    ResourceProvider.GetString("LOC_HydraTorrent_NoSupportedLinks"),
+                    ResourceProvider.GetString("LOC_HydraTorrent_Error"));
+                return null;
             }
-            return null;
+
+            if (options.Count == 1) return options[0];
+
+            switch (settings.Settings.PreferredMethod)
+            {
+                case PreferredDownloadMethod.Torrent:
+                    var torrent = options.FirstOrDefault(o => o.Method == DownloadMethod.Torrent);
+                    if (torrent != null) return torrent;
+                    break;
+                case PreferredDownloadMethod.Direct:
+                    var direct = options.FirstOrDefault(o => o.Method == DownloadMethod.Direct);
+                    if (direct != null) return direct;
+                    break;
+            }
+
+            var items = options.Select(o => new GenericItemOption(
+                o.Label,
+                o.Method == DownloadMethod.Torrent
+                    ? ResourceProvider.GetString("LOC_HydraTorrent_OptionTorrentDesc")
+                    : string.Join(Environment.NewLine, o.Uris.Take(3)) + (o.Uris.Count > 3 ? Environment.NewLine + "…" : "")))
+                .ToList();
+
+            var chosen = PlayniteApi.Dialogs.ChooseItemWithSearch(
+                items,
+                q => string.IsNullOrWhiteSpace(q)
+                    ? items
+                    : items.Where(i => i.Name.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0).ToList(),
+                null,
+                string.Format(ResourceProvider.GetString("LOC_HydraTorrent_ChooseDownloadSource"), data.Name));
+
+            return chosen == null ? null : options[items.IndexOf(chosen)];
+        }
+
+        /// <summary>
+        /// Makes sure a queue item exists in the built-in engine (re-adding it, paused, if it was
+        /// queued by an older version that used qBittorrent). Returns the engine id.
+        /// </summary>
+        public async Task<string> EnsureInEngineAsync(TorrentResult item)
+        {
+            await _downloads.WhenStarted;
+
+            if (!string.IsNullOrEmpty(item.TorrentHash) && _downloads.Contains(item.TorrentHash))
+                return item.TorrentHash;
+
+            var uris = item.EffectiveDownloadUris;
+            if (uris.Count == 0 || string.IsNullOrEmpty(item.DownloadPath))
+                return item.TorrentHash;
+
+            try
+            {
+                var id = await _downloads.AddAsync(new DownloadRequest
+                {
+                    Uris = uris,
+                    SavePath = item.DownloadPath,
+                    DisplayName = item.GameName ?? item.Name,
+                    StartPaused = true
+                });
+
+                if (!string.Equals(id, item.TorrentHash, StringComparison.OrdinalIgnoreCase))
+                {
+                    // Base32 magnets / qBittorrent-era hashes: switch everything to the engine id.
+                    logger.Info($"Engine id for {item.Name}: {item.TorrentHash} → {id}");
+                    item.TorrentHash = id;
+                    SaveQueue();
+                    if (item.GameId.HasValue)
+                    {
+                        var game = PlayniteApi.Database.Games.Get(item.GameId.Value);
+                        var data = GetHydraData(game);
+                        if (data != null)
+                        {
+                            data.TorrentHash = id;
+                            SaveHydraData(game, data);
+                        }
+                    }
+                }
+
+                logger.Info($"Re-attached to engine: {item.Name} ({id})");
+                return id;
+            }
+            catch (Exception ex)
+            {
+                logger.Error(ex, $"Could not add {item.Name} to the download engine");
+                return item.TorrentHash;
+            }
+        }
+
+        public void ApplyDownloadSettings()
+        {
+            var options = DownloadEngineOptions.From(settings.Settings);
+            _ = Task.Run(async () =>
+            {
+                try { await _downloads.ApplyOptionsAsync(options); }
+                catch (Exception ex) { logger.Error(ex, "Failed to apply download settings"); }
+            });
         }
 
         private class HydraInstallController : InstallController
@@ -745,8 +855,15 @@ namespace HydraTorrent
                 logger.Info($"DataMigration: {migrated} file(s) migrated");
             }
 
-            _monitor.Start();
             LoadQueue();
+
+            _ = Task.Run(async () =>
+            {
+                try { await _downloads.StartAsync(); }
+                catch (Exception ex) { logger.Error(ex, "Download engine failed to start"); }
+            });
+
+            _monitor.Start();
 
             _ = Resolve<ICompletedManager>();
             _ = Resolve<IStatisticsManager>();
@@ -778,37 +895,33 @@ namespace HydraTorrent
 
         public async Task RestoreQueueStateAsync()
         {
-            await Task.Delay(3000);
+            await _downloads.WhenStarted;
 
             try
             {
-                var qb = settings.Settings;
-                var url = new Uri($"http://{qb.QBittorrentHost}:{qb.QBittorrentPort}");
-                using (var client = new QBittorrentClient(url))
+                var client = _downloads;
                 {
-                    await client.LoginAsync(qb.QBittorrentUsername, qb.QBittorrentPassword ?? "");
-
-                    var allTorrents = await client.GetTorrentListAsync();
-
                     bool hasActiveDownload = false;
 
-                    foreach (var item in DownloadQueue)
+                    foreach (var item in DownloadQueue.ToList())
                     {
-                        if (string.IsNullOrEmpty(item.TorrentHash)) continue;
+                        if (item.QueueStatus == "Completed") continue;
 
-                        var torrent = allTorrents.FirstOrDefault(t =>
-                            t.Hash.Equals(item.TorrentHash, StringComparison.OrdinalIgnoreCase));
+                        var id = await EnsureInEngineAsync(item);
+                        if (string.IsNullOrEmpty(id)) continue;
 
+                        var torrent = client.Get(id);
                         if (torrent == null) continue;
 
-                        bool isPaused = torrent.State.ToString().Contains("Paused");
-                        bool isComplete = torrent.Progress >= 1.0;
+                        bool isPaused = torrent.IsPaused;
+                        bool isComplete = torrent.IsComplete;
 
-                        if (isComplete && item.QueueStatus != "Completed")
+                        if (isComplete)
                         {
+                            // Finished just before Playnite closed: the monitor runs post-processing
+                            // for "Downloading" items, so just leave it to that.
                             logger.Info($"Восстановление: обнаружена завершённая загрузка {item.Name}");
-                            item.QueueStatus = "Completed";
-                            SaveQueue();
+                            if (item.QueueStatus == "Downloading") hasActiveDownload = true;
                             continue;
                         }
 
@@ -881,9 +994,24 @@ namespace HydraTorrent
             return new HydraTorrentSettingsView(settings);
         }
 
+        public override void OnApplicationStopped(OnApplicationStoppedEventArgs args)
+        {
+            _monitor?.Stop();
+            try
+            {
+                // Stopping cleanly writes fast-resume data and the download registries.
+                Task.Run(() => _downloads.StopAsync()).Wait(TimeSpan.FromSeconds(20));
+            }
+            catch (Exception ex)
+            {
+                logger.Error(ex, "Error stopping download engine");
+            }
+        }
+
         public override void Dispose()
         {
             _monitor?.Dispose();
+            _downloads?.Dispose();
             base.Dispose();
         }
 
@@ -905,20 +1033,12 @@ namespace HydraTorrent
             queueItem.QueueStatus = "Paused";
             SaveQueue();
 
-            try
+            var id = queueItem.TorrentHash;
+            _ = Task.Run(async () =>
             {
-                var qb = settings.Settings;
-                var url = new Uri($"http://{qb.QBittorrentHost}:{qb.QBittorrentPort}");
-                using (var client = new QBittorrentClient(url))
-                {
-                    client.LoginAsync(qb.QBittorrentUsername, qb.QBittorrentPassword ?? "").Wait();
-                    client.PauseAsync(queueItem.TorrentHash).Wait();
-                }
-            }
-            catch (Exception ex)
-            {
-                logger.Error(ex, "[PauseDownload] Failed");
-            }
+                try { await _downloads.PauseAsync(id); }
+                catch (Exception ex) { logger.Error(ex, "[PauseDownload] Failed"); }
+            });
         }
 
         public void ResumeDownload(Guid gameId)
@@ -929,20 +1049,15 @@ namespace HydraTorrent
             queueItem.QueueStatus = "Downloading";
             SaveQueue();
 
-            try
+            _ = Task.Run(async () =>
             {
-                var qb = settings.Settings;
-                var url = new Uri($"http://{qb.QBittorrentHost}:{qb.QBittorrentPort}");
-                using (var client = new QBittorrentClient(url))
+                try
                 {
-                    client.LoginAsync(qb.QBittorrentUsername, qb.QBittorrentPassword ?? "").Wait();
-                    client.ResumeAsync(queueItem.TorrentHash).Wait();
+                    var id = await EnsureInEngineAsync(queueItem);
+                    await _downloads.ResumeAsync(id);
                 }
-            }
-            catch (Exception ex)
-            {
-                logger.Error(ex, "[ResumeDownload] Failed");
-            }
+                catch (Exception ex) { logger.Error(ex, "[ResumeDownload] Failed"); }
+            });
         }
     }
 }

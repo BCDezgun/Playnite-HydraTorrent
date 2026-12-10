@@ -3,7 +3,7 @@ using HydraTorrent.Scrapers;
 using HydraTorrent.Services;
 using Playnite.SDK;
 using Playnite.SDK.Models;
-using QBittorrent.Client;
+using HydraTorrent.Services.Downloads;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -33,6 +33,7 @@ namespace HydraTorrent.Views
         private readonly IPlayniteAPI PlayniteApi;
         private readonly HydraTorrent _plugin;
         private readonly ScraperService _scraperService;
+        private CatalogueView catalogueView;
 
         private DispatcherTimer _uiRefreshTimer;
         private long _maxSpeedSeen = 0;
@@ -112,6 +113,9 @@ namespace HydraTorrent.Views
             _scraperService = plugin.GetScraperService();
 
             var settings = _plugin.GetSettings().Settings;
+            btnRegex.IsChecked = settings.SearchUseRegex;
+            chkLatestOnly.IsChecked = settings.LatestVersionOnly;
+
             if (settings.Sources != null)
             {
                 foreach (var source in settings.Sources)
@@ -130,6 +134,9 @@ namespace HydraTorrent.Views
             }
 
             DataContext = this;
+            catalogueView = new CatalogueView();
+            catalogueView.Initialize(_scraperService, OpenInSearch);
+            catalogueHost.Content = catalogueView;
             InitDownloadManager();
             UpdateQueueUI();
             UpdateDownloadUI(null, null);
@@ -405,23 +412,17 @@ namespace HydraTorrent.Views
                         }
                     }
 
-                    // Удаляем торрент из qBittorrent (файлы сохраняются)
-                    if (!string.IsNullOrEmpty(torrentData?.TorrentHash))
+                    // Удаляем загрузку из движка (файлы сохраняются)
+                    var hashToRemove = torrentData?.TorrentHash ?? item.TorrentHash;
+                    if (!string.IsNullOrEmpty(hashToRemove))
                     {
                         try
                         {
-                            var settings = _plugin.GetSettings().Settings;
-                            if (settings.UseQbittorrent)
-                            {
-                                var url = new Uri($"http://{settings.QBittorrentHost}:{settings.QBittorrentPort}");
-                                using var client = new QBittorrentClient(url);
-                                await client.LoginAsync(settings.QBittorrentUsername, settings.QBittorrentPassword ?? "");
-                                await client.DeleteAsync(torrentData.TorrentHash, deleteDownloadedData: false);
-                            }
+                            await _plugin.Downloads.RemoveAsync(hashToRemove, deleteFiles: false);
                         }
                         catch (Exception ex)
                         {
-                            HydraTorrent.logger.Error(ex, $"Ошибка удаления торрента {torrentData.TorrentHash}");
+                            HydraTorrent.logger.Error(ex, $"Ошибка удаления торрента {hashToRemove}");
                         }
                     }
 
@@ -464,18 +465,11 @@ namespace HydraTorrent.Views
                 {
                     try
                     {
-                        // Получаем монитор через рефлексию
-                        var monitorField = _plugin.GetType().GetField("_monitor",
-                            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-
-                        if (monitorField != null)
+                        var monitor = _plugin.Monitor;
+                        if (monitor != null)
                         {
-                            var monitor = monitorField.GetValue(_plugin) as TorrentMonitor;
-                            if (monitor != null)
-                            {
-                                await monitor.RemoveTorrentFromClientAsync(hash);
-                                HydraTorrent.logger.Info($"Торрент удалён из клиента: {item.Name}");
-                            }
+                            await monitor.RemoveTorrentFromClientAsync(hash);
+                            HydraTorrent.logger.Info($"Торрент удалён из клиента: {item.Name}");
                         }
                     }
                     catch (Exception ex)
@@ -515,18 +509,11 @@ namespace HydraTorrent.Views
             {
                 try
                 {
-                    // Получаем монитор через рефлексию
-                    var monitorField = _plugin.GetType().GetField("_monitor",
-                        System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-
-                    if (monitorField != null)
+                    var monitor = _plugin.Monitor;
+                    if (monitor != null)
                     {
-                        var monitor = monitorField.GetValue(_plugin) as TorrentMonitor;
-                        if (monitor != null)
-                        {
-                            int removed = await monitor.RemoveTorrentsFromClientAsync(hashes);
-                            HydraTorrent.logger.Info($"Удалено {removed} торрентов из клиента при очистке списка");
-                        }
+                        int removed = await monitor.RemoveTorrentsFromClientAsync(hashes);
+                        HydraTorrent.logger.Info($"Удалено {removed} торрентов из клиента при очистке списка");
                     }
                 }
                 catch (Exception ex)
@@ -674,6 +661,11 @@ namespace HydraTorrent.Views
                 var selectedTab = tabControl.SelectedItem as TabItem;
                 if (selectedTab == null) return;
 
+                if (selectedTab == tabCatalogue)
+                {
+                    catalogueView.EnsureLoaded();
+                }
+
                 // Переключение на вкладку "Статистика"
                 if (selectedTab == tabStatistics)
                 {
@@ -793,10 +785,7 @@ namespace HydraTorrent.Views
                     // ✅ ПРИОРИТЕТ 4: Если ничего нет в очереди, смотрим LiveStatus
                     // ────────────────────────────────────────────────────────────────
                     var activeDownload = HydraTorrent.LiveStatus
-                        .Where(x =>
-                            x.Value.Status.Contains("Загрузка") &&
-                            !x.Value.Status.Contains("Пауза") &&
-                            !x.Value.Status.Contains("paused"))
+                        .Where(x => !x.Value.IsPaused)
                         .OrderByDescending(x => x.Value.DownloadSpeed)
                         .FirstOrDefault();
 
@@ -808,9 +797,7 @@ namespace HydraTorrent.Views
                     else
                     {
                         var pausedDownload = HydraTorrent.LiveStatus
-                            .Where(x =>
-                                x.Value.Status.Contains("Пауза") ||
-                                x.Value.Status.Contains("paused"))
+                            .Where(x => x.Value.IsPaused)
                             .OrderBy(x => x.Key)
                             .FirstOrDefault();
 
@@ -928,7 +915,7 @@ namespace HydraTorrent.Views
             }
             
             // Обычное обновление при наличии статуса
-            txtCurrentGameName.Text = game.Name?.ToUpper() ?? "ЗАГРУЗКА...";
+            txtCurrentGameName.Text = game.Name?.ToUpper() ?? "";
 
             txtCurrentGameName.Visibility = Visibility.Visible;  // ✅ ПОКАЗАТЬ!
 
@@ -1046,7 +1033,7 @@ namespace HydraTorrent.Views
             if (lblLoadingStatus != null)
             {
                 lblLoadingStatus.Visibility = Visibility.Visible;
-                if (status.Status.Contains("Пауза") || status.Status.Contains("paused"))
+                if (status.IsPaused)
                 {
                     lblLoadingStatus.Text = ResourceProvider.GetString("LOC_HydraTorrent_Idle");
                     lblLoadingStatus.Foreground = new SolidColorBrush(Colors.Gray);
@@ -1297,21 +1284,12 @@ namespace HydraTorrent.Views
 
         private string FormatSpeed(long bytesPerSecond)
         {
-            // Конвертируем байты/сек в биты/сек
-            double bitsPerSecond = bytesPerSecond * 8.0;
-
-            // Если меньше 1 Мбит/с — показываем в Кбит/с
-            if (bitsPerSecond < 1024 * 1024) // < 1 Мбит/с
-            {
-                double kbps = bitsPerSecond / 1024;
-                return $"{kbps:F0} Кбит/с";
-            }
-            // Иначе показываем в Мбит/с
-            else
-            {
-                double mbps = bitsPerSecond / (1024 * 1024);
-                return $"{mbps:F1} Мбит/с";
-            }
+            // Bytes per second, like the rest of the plugin (and Hydra): KB/s below 1 MB/s, MB/s above.
+            if (bytesPerSecond < 1024 * 1024)
+                return string.Format(ResourceProvider.GetString("LOC_HydraTorrent_SpeedKBps"),
+                    (bytesPerSecond / 1024.0).ToString("F0"));
+            return string.Format(ResourceProvider.GetString("LOC_HydraTorrent_SpeedMBps"),
+                (bytesPerSecond / 1024.0 / 1024.0).ToString("F1"));
         }
 
         // ────────────────────────────────────────────────────────────────
@@ -1336,6 +1314,14 @@ namespace HydraTorrent.Views
                 results = results.Where(r => r.RepackType == selectedType.Value);
             }
 
+            if (chkLatestOnly?.IsChecked == true)
+            {
+                // Keep the current sort order, but only releases at each game's newest version.
+                var list = results.ToList();
+                var keep = new HashSet<TorrentResult>(ScraperService.OrderByLatestVersion(list, latestOnly: true));
+                results = list.Where(keep.Contains);
+            }
+
             _filteredResults = results.ToList();
 
             ShowPage(1);
@@ -1351,6 +1337,23 @@ namespace HydraTorrent.Views
         private void RbTypeFilter_Changed(object sender, RoutedEventArgs e)
         {
             ApplyLocalFilters();
+        }
+
+        private void ChkLatestOnly_Changed(object sender, RoutedEventArgs e)
+        {
+            var settings = _plugin.GetSettings().Settings;
+            settings.LatestVersionOnly = chkLatestOnly.IsChecked == true;
+            _plugin.SavePluginSettings(settings);
+            ApplyLocalFilters();
+        }
+
+        private void BtnRegex_Changed(object sender, RoutedEventArgs e)
+        {
+            var settings = _plugin.GetSettings().Settings;
+            settings.SearchUseRegex = btnRegex.IsChecked == true;
+            _plugin.SavePluginSettings(settings);
+            // Suggestions make no sense for a pattern.
+            if (settings.SearchUseRegex) SuggestionsPopup.IsOpen = false;
         }
 
         private void UpdateSourceButtonText()
@@ -1376,6 +1379,20 @@ namespace HydraTorrent.Views
             }
         }
 
+        /// <summary>From the catalogue: show the releases of a game in the search tab.</summary>
+        public void OpenInSearch(string gameName)
+        {
+            if (string.IsNullOrWhiteSpace(gameName)) return;
+            MainTabControl.SelectedItem = tabSearch;
+            btnRegex.IsChecked = false;   // a game name is not a pattern
+            _suppressSuggestions = true;
+            try { txtSearch.Text = gameName; }
+            finally { _suppressSuggestions = false; }
+            _debounceTimer?.Stop();
+            SuggestionsPopup.IsOpen = false;
+            _ = PerformSearch();
+        }
+
         private async void BtnSearch_Click(object sender, RoutedEventArgs e)
         {
             await PerformSearch();
@@ -1397,6 +1414,13 @@ namespace HydraTorrent.Views
                 return;
             }
 
+            var regex = ScraperService.BuildRegex(query, btnRegex.IsChecked == true, out var regexError);
+            if (regexError != null)
+            {
+                txtStatus.Text = string.Format(ResourceProvider.GetString("LOC_HydraTorrent_InvalidRegex"), regexError);
+                return;
+            }
+
             if (!settings.SearchHistory.Contains(query, StringComparer.OrdinalIgnoreCase))
             {
                 settings.SearchHistory.Insert(0, query);
@@ -1415,17 +1439,34 @@ namespace HydraTorrent.Views
 
             try
             {
-                var steamTask = FetchGamePreviewAsync(query);
-                var repackTask = _scraperService.SearchAsync(query);
+                // A regex is not a game name, so there is no Steam preview to fetch for it.
+                var steamTask = regex == null
+                    ? FetchGamePreviewAsync(query)
+                    : Task.FromResult<GamePreviewInfo>(null);
+                var repackTask = _scraperService.SearchAsync(query, regex);
 
                 await Task.WhenAll(steamTask, repackTask);
 
                 var previewInfo = await steamTask;
                 var results = await repackTask;
 
+                // Nothing matched what was typed, but Steam knows the game: retry with its official
+                // name, which is how release titles spell it ("spiderman" → "Marvel's Spider-Man Remastered").
+                if ((results == null || results.Count == 0) && previewInfo != null)
+                {
+                    var steamName = previewInfo.EnglishName ?? previewInfo.Name;
+                    if (!string.IsNullOrWhiteSpace(steamName) &&
+                        !string.Equals(steamName.Trim(), query, StringComparison.OrdinalIgnoreCase))
+                    {
+                        HydraTorrent.logger.Info($"[Search] No results for '{query}', retrying with Steam name '{steamName}'");
+                        results = await _scraperService.SearchAsync(steamName, null);
+                    }
+                }
+
                 _allResults = results ?? new List<TorrentResult>();
 
-                _sortByColumn = null;
+                // Newest version first by default (Hydra-style).
+                _sortByColumn = "Version";
                 _sortAscending = false;
                 UpdateSortIndicators();
 
@@ -1436,7 +1477,7 @@ namespace HydraTorrent.Views
                 }
                 else
                 {
-                    ApplyLocalFilters();
+                    ApplySorting();
                 }
 
                 if (previewInfo != null)
@@ -1448,7 +1489,7 @@ namespace HydraTorrent.Views
             }
             catch (Exception ex)
             {
-                txtStatus.Text = $"Ошибка: {ex.Message}";
+                txtStatus.Text = $"{ResourceProvider.GetString("LOC_HydraTorrent_Error")}: {ex.Message}";
             }
             finally
             {
@@ -1800,6 +1841,22 @@ namespace HydraTorrent.Views
             UpdateSortIndicators();
         }
 
+        private void HeaderVersion_Click(object sender, RoutedEventArgs e)
+        {
+            if (_sortByColumn == "Version")
+            {
+                _sortAscending = !_sortAscending;
+            }
+            else
+            {
+                _sortByColumn = "Version";
+                _sortAscending = false;  // По умолчанию: сначала новейшие версии
+            }
+
+            ApplySorting();
+            UpdateSortIndicators();
+        }
+
         private void ApplySorting()
         {
             if (string.IsNullOrEmpty(_sortByColumn) || _allResults.Count == 0)
@@ -1808,7 +1865,10 @@ namespace HydraTorrent.Views
             try
             {
                 _allResults = _sortByColumn switch
-                {                    
+                {
+                    "Version" => _sortAscending
+                        ? ScraperService.OrderByLatestVersion(_allResults, latestOnly: false).AsEnumerable().Reverse().ToList()
+                        : ScraperService.OrderByLatestVersion(_allResults, latestOnly: false),
                     "Size" => _sortAscending
                         ? _allResults.OrderBy(r => r.SizeBytes).ToList()
                         : _allResults.OrderByDescending(r => r.SizeBytes).ToList(),
@@ -1831,6 +1891,7 @@ namespace HydraTorrent.Views
         {            
             string sizeText = ResourceProvider.GetString("LOC_HydraTorrent_ColumnSize");
             string dateText = ResourceProvider.GetString("LOC_HydraTorrent_ColumnDate");
+            string versionText = ResourceProvider.GetString("LOC_HydraTorrent_ColumnVersion");
 
             // Сбросить все индикаторы
             if (HeaderSize != null)
@@ -1839,8 +1900,14 @@ namespace HydraTorrent.Views
             if (HeaderDate != null)
                 HeaderDate.Content = dateText;
 
+            if (HeaderVersion != null)
+                HeaderVersion.Content = versionText;
+
             // Установить индикатор для активной сортировки
             string arrow = _sortAscending ? " ↑" : " ↓";
+
+            if (_sortByColumn == "Version" && HeaderVersion != null)
+                HeaderVersion.Content = versionText + arrow;
 
             if (_sortByColumn == "Size" && HeaderSize != null)
                 HeaderSize.Content = sizeText + arrow;
@@ -1888,6 +1955,14 @@ namespace HydraTorrent.Views
             var query = txtSearch.Text.Trim();
 
             if (_suppressSuggestions) return;
+
+            // No game-name suggestions while typing a pattern.
+            if (btnRegex?.IsChecked == true || query.StartsWith("/"))
+            {
+                _debounceTimer?.Stop();
+                SuggestionsPopup.IsOpen = false;
+                return;
+            }
 
             if (_debounceTimer != null && !_isSelectingSuggestion)
             {
@@ -2022,7 +2097,7 @@ namespace HydraTorrent.Views
                 if (importedGame != null)
                 {
                     importedGame.PluginId = _plugin.Id;
-                    importedGame.Notes = $"Источник: {result.Source}\nMagnet: {result.Magnet}";
+                    importedGame.Notes = $"Source: {result.Source}\nMagnet: {result.Magnet}";
                     PlayniteApi.Database.Games.Update(importedGame);
                     _plugin.SaveHydraData(importedGame, result);
                     PlayniteApi.MainView.SelectGame(importedGame.Id);
@@ -2119,19 +2194,14 @@ namespace HydraTorrent.Views
                 return;
             }
 
-            var qb = _plugin.GetSettings().Settings;
-            var url = new Uri($"http://{qb.QBittorrentHost}:{qb.QBittorrentPort}");
-
-            using var client = new QBittorrentClient(url);
+            var client = _plugin.Downloads;
 
             try
             {
-                await client.LoginAsync(qb.QBittorrentUsername, qb.QBittorrentPassword ?? "");
-
                 // ✅ 1. Получаем текущий статус ПЕРЕД командой
-                var torrents = await client.GetTorrentListAsync();
-                var torrent = torrents.FirstOrDefault(t =>
-                    t.Hash.Equals(torrentData.TorrentHash, StringComparison.OrdinalIgnoreCase));
+                var queueEntry = _plugin.DownloadQueue.FirstOrDefault(q => q.GameId == _activeGameId);
+                var id = queueEntry != null ? await _plugin.EnsureInEngineAsync(queueEntry) : torrentData.TorrentHash;
+                var torrent = client.Get(id);
 
                 if (torrent == null)
                 {
@@ -2141,7 +2211,8 @@ namespace HydraTorrent.Views
                     return;
                 }
 
-                bool isCurrentlyPaused = torrent.State.ToString().Contains("Paused");
+                // An errored download counts as paused, so the button retries it.
+                bool isCurrentlyPaused = torrent.IsPaused || torrent.State == DownloadState.Error;
 
                 // ✅ 2. МГНОВЕННО переключаем UI (для отзывчивости)
                 _isPaused = !isCurrentlyPaused;
@@ -2157,37 +2228,37 @@ namespace HydraTorrent.Views
                     _lastActiveGameId = _activeGameId;
                 }
 
-                // ✅ 4. Отправляем команду в qBittorrent
+                // ✅ 4. Отправляем команду в движок
                 if (_isPaused)
                 {
-                    await client.PauseAsync(torrentData.TorrentHash);
+                    await client.PauseAsync(id);
                 }
                 else
                 {
-                    await client.ResumeAsync(torrentData.TorrentHash);
+                    await client.ResumeAsync(id);
                 }
 
                 // ✅ 5. Ждём обработки команды
                 await Task.Delay(500);
 
                 // ✅ 6. Проверяем реальный статус ТОЛЬКО для обновления данных (НЕ для _isPaused!)
-                torrents = await client.GetTorrentListAsync();
-                torrent = torrents.FirstOrDefault(t =>
-                    t.Hash.Equals(torrentData.TorrentHash, StringComparison.OrdinalIgnoreCase));
+                torrent = client.Get(id);
 
                 if (torrent != null)
                 {
                     // ⚠️ НЕ меняем _isPaused здесь! Оставляем то значение, которое установили выше.
-
-                    // Обновляем LiveStatus (данные: скорость, прогресс и т.д.)
                     var newStatus = new HydraTorrent.TorrentStatusInfo
                     {
                         Progress = torrent.Progress,
-                        Status = torrent.State.ToString(),
+                        Status = TorrentMonitor.BuildStatusText(torrent),
+                        IsPaused = TorrentMonitor.IsPausedState(torrent),
                         DownloadSpeed = torrent.DownloadSpeed,
+                        UploadSpeed = torrent.UploadSpeed,
                         TotalSize = torrent.TotalSize ?? 0,
                         DownloadedSize = torrent.Downloaded ?? 0,
-                        ETA = torrent.EstimatedTime
+                        ETA = torrent.EstimatedTime,
+                        Seeds = torrent.Seeds,
+                        Peers = torrent.Peers
                     };
 
                     HydraTorrent.LiveStatus[_activeGameId] = newStatus;
@@ -2204,24 +2275,15 @@ namespace HydraTorrent.Views
             }
             catch (Exception ex)
             {
-                PlayniteApi.Dialogs.ShowErrorMessage($"Ошибка управления: {ex.Message}", "Hydra");
+                PlayniteApi.Dialogs.ShowErrorMessage($"{ResourceProvider.GetString("LOC_HydraTorrent_Error")}: {ex.Message}", "Hydra");
 
                 // При ошибке — запрашиваем актуальный статус и синхронизируем
-                try
+                var errorTorrent = client.Get(torrentData.TorrentHash);
+                if (errorTorrent != null)
                 {
-                    using var errorClient = new QBittorrentClient(url);
-                    await errorClient.LoginAsync(qb.QBittorrentUsername, qb.QBittorrentPassword ?? "");
-                    var errorTorrents = await errorClient.GetTorrentListAsync();
-                    var errorTorrent = errorTorrents.FirstOrDefault(t =>
-                        t.Hash.Equals(torrentData.TorrentHash, StringComparison.OrdinalIgnoreCase));
-
-                    if (errorTorrent != null)
-                    {
-                        _isPaused = errorTorrent.State.ToString().Contains("Paused");
-                        UpdatePauseButtonState();
-                    }
+                    _isPaused = errorTorrent.IsPaused;
+                    UpdatePauseButtonState();
                 }
-                catch { }
             }
         }
 
@@ -2279,15 +2341,9 @@ namespace HydraTorrent.Views
             if (confirmTorrent != MessageBoxResult.Yes)
                 return;
 
-            var qb = _plugin.GetSettings().Settings;
-            var url = new Uri($"http://{qb.QBittorrentHost}:{qb.QBittorrentPort}");
-
-            using var client = new QBittorrentClient(url);
-
             try
             {
-                await client.LoginAsync(qb.QBittorrentUsername, qb.QBittorrentPassword ?? "");
-                await client.DeleteAsync(torrentData.TorrentHash, deleteDownloadedData: true);
+                await _plugin.Downloads.RemoveAsync(torrentData.TorrentHash, deleteFiles: true);
 
                 // ✅ 2. УДАЛЯЕМ ИЗ ОЧЕРЕДИ (используем gameIdToDelete)
                 var queueItem = _plugin.DownloadQueue.FirstOrDefault(q => q.GameId == gameIdToDelete);
@@ -2336,7 +2392,7 @@ namespace HydraTorrent.Views
                 {
                     game.IsInstalling = false;
                     game.IsInstalled = false;
-                    game.Notes = game.Notes?.Replace($"Источник: {torrentData.Source}\nMagnet: {torrentData.Magnet}", "")
+                    game.Notes = game.Notes?.Replace($"Source: {torrentData.Source}\nMagnet: {torrentData.Magnet}", "")
                                               .Replace("[NEEDS_METADATA]", "")
                                               .Trim();
                     PlayniteApi.Database.Games.Update(game);
@@ -2391,7 +2447,7 @@ namespace HydraTorrent.Views
             }
             catch (Exception ex)
             {
-                PlayniteApi.Dialogs.ShowErrorMessage($"Ошибка удаления: {ex.Message}", "Hydra");
+                PlayniteApi.Dialogs.ShowErrorMessage($"{ResourceProvider.GetString("LOC_HydraTorrent_Error")}: {ex.Message}", "Hydra");
             }
         }
 
@@ -2412,7 +2468,7 @@ namespace HydraTorrent.Views
                     playIcon.Visibility = Visibility.Visible;
                 }
 
-                btnPauseResume.ToolTip = "Возобновить загрузку";
+                btnPauseResume.ToolTip = ResourceProvider.GetString("LOC_HydraTorrent_Resume");
             }
             else
             {
@@ -2426,7 +2482,7 @@ namespace HydraTorrent.Views
                     playIcon.Visibility = Visibility.Collapsed;
                 }
 
-                btnPauseResume.ToolTip = "Поставить на паузу";
+                btnPauseResume.ToolTip = ResourceProvider.GetString("LOC_HydraTorrent_Pause");
             }
         }
 
@@ -2686,12 +2742,7 @@ namespace HydraTorrent.Views
                 if (currentActive != null && currentActive.GameId.HasValue)
                 {
                     currentActive.QueueStatus = "Paused";
-
-                    var qb = _plugin.GetSettings().Settings;
-                    var url = new Uri($"http://{qb.QBittorrentHost}:{qb.QBittorrentPort}");
-                    using var client = new QBittorrentClient(url);
-                    await client.LoginAsync(qb.QBittorrentUsername, qb.QBittorrentPassword ?? "");
-                    await client.PauseAsync(currentActive.TorrentHash);
+                    await _plugin.Downloads.PauseAsync(currentActive.TorrentHash);
                 }
 
                 // 2. Запускаем выбранную игру
@@ -2709,12 +2760,9 @@ namespace HydraTorrent.Views
                 // 4. Пересчитываем позиции
                 _plugin.RecalculateQueuePositions();
 
-                // 5. Возобновляем торрент в qBittorrent
-                var qb2 = _plugin.GetSettings().Settings;
-                var url2 = new Uri($"http://{qb2.QBittorrentHost}:{qb2.QBittorrentPort}");
-                using var client2 = new QBittorrentClient(url2);
-                await client2.LoginAsync(qb2.QBittorrentUsername, qb2.QBittorrentPassword ?? "");
-                await client2.ResumeAsync(item.TorrentHash);
+                // 5. Возобновляем загрузку в движке
+                var startId = await _plugin.EnsureInEngineAsync(item);
+                await _plugin.Downloads.ResumeAsync(startId);
 
                 // ✅ 6. ОБНОВЛЯЕМ _activeGameId и _lastActiveGameId (это отсутствовало!)
                 _activeGameId = item.GameId.Value;
@@ -2752,15 +2800,11 @@ namespace HydraTorrent.Views
 
                 if (confirm != MessageBoxResult.Yes) return;
 
-                var qb = _plugin.GetSettings().Settings;
-                var url = new Uri($"http://{qb.QBittorrentHost}:{qb.QBittorrentPort}");
-
-                using var client = new QBittorrentClient(url);
-
                 try
                 {
-                    await client.LoginAsync(qb.QBittorrentUsername, qb.QBittorrentPassword ?? "");
-                    await client.PauseAsync(item.TorrentHash);
+                    // Removed from the queue: drop it from the engine too (partial files stay on disk,
+                    // and re-adding the game later resumes from them).
+                    await _plugin.Downloads.RemoveAsync(item.TorrentHash, deleteFiles: false);
 
                     var queueItem = _plugin.DownloadQueue.FirstOrDefault(q => q.GameId == item.GameId);
                     if (queueItem != null)
@@ -2793,7 +2837,7 @@ namespace HydraTorrent.Views
                 }
                 catch (Exception ex)
                 {
-                    PlayniteApi.Dialogs.ShowErrorMessage($"Ошибка: {ex.Message}", "Hydra");
+                    PlayniteApi.Dialogs.ShowErrorMessage($"{ResourceProvider.GetString("LOC_HydraTorrent_Error")}: {ex.Message}", "Hydra");
                 }
             }
         }

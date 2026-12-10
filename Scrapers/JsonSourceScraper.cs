@@ -1,10 +1,12 @@
-﻿using HydraTorrent.Models;
+using HydraTorrent.Models;
 using HydraTorrent.Services;
 using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Net.Http;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 namespace HydraTorrent.Scrapers
@@ -21,6 +23,93 @@ namespace HydraTorrent.Scrapers
         // Индекс для быстрого поиска: слово -> список репаков
         private Dictionary<string, HashSet<HydraRepack>> _searchIndex = new Dictionary<string, HashSet<HydraRepack>>();
         private bool _isIndexBuilt = false;
+
+        /// <summary>True once the source's JSON has been downloaded and parsed.</summary>
+        public bool IsLoaded => _isLoaded;
+
+        public string SourceName => _sourceName;
+
+        public Task EnsureLoadedAsync(HttpClient client) => LoadDataAsync(client);
+
+        // ── "Does this source have game X?" (catalogue badges) ─────────────────────
+        // Stricter than search: the release title must *start* with the whole game name, and the next
+        // word must not be a sequel number. So "Elden Ring" matches "[DL] Elden Ring v1.16 + DLC" but
+        // "Spider-Man" does not match "Spider-Man 2", and "Grand Theft Auto" does not match "... V".
+
+        private Dictionary<string, List<string[]>> _titleIndex; // first word → word lists of titles
+        private readonly object _titleIndexLock = new object();
+
+        private static readonly Regex LeadingTags = new Regex(@"^\s*(?:(?:\[[^\]]*\]|\([^)]*\)|\{[^}]*\})\s*)+", RegexOptions.Compiled);
+        // "v1.2.3", "v 4.630.0.0", "2.1012.0.0" → one neutral word, so versions never look like sequels.
+        private static readonly Regex DottedVersion = new Regex(@"\bv?\s?\d+(?:\.\d+)+", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly HashSet<string> SequelWords = new HashSet<string>(
+            new[] { "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii" }
+                .Concat(Enumerable.Range(2, 29).Select(i => i.ToString(CultureInfo.InvariantCulture))));
+
+        internal static string[] TitleWords(string title)
+        {
+            if (string.IsNullOrWhiteSpace(title)) return new string[0];
+            var s = LeadingTags.Replace(title, "");
+            s = DottedVersion.Replace(s, " ver ");
+            s = Apostrophes.Replace(s.ToLowerInvariant(), "");
+            return NonWord.Split(s).Where(w => w.Length > 0).ToArray();
+        }
+
+        private Dictionary<string, List<string[]>> GetTitleIndex()
+        {
+            lock (_titleIndexLock)
+            {
+                if (_titleIndex != null) return _titleIndex;
+                var idx = new Dictionary<string, List<string[]>>();
+                foreach (var r in _repackList)
+                {
+                    var words = TitleWords(r.Title);
+                    if (words.Length == 0) continue;
+                    if (!idx.TryGetValue(words[0], out var list)) idx[words[0]] = list = new List<string[]>();
+                    list.Add(words);
+                }
+                return _titleIndex = idx;
+            }
+        }
+
+        /// <summary>True if this source has a release of <paramref name="gameName"/>. Loads nothing: call EnsureLoadedAsync first.</summary>
+        public bool HasRelease(string gameName)
+        {
+            if (!_isLoaded) return false;
+            // Spacing and hyphens differ between stores and release names ("Spider-Man" / "Spiderman"),
+            // so compare the joined words.
+            var target = string.Concat(TitleWords(gameName));
+            if (target.Length == 0) return false;
+
+            var idx = GetTitleIndex();
+            for (int len = 1; len <= target.Length; len++)
+            {
+                if (!idx.TryGetValue(target.Substring(0, len), out var titles)) continue;
+                foreach (var words in titles)
+                    if (StartsWithName(words, target)) return true;
+            }
+            return false;
+        }
+
+        private static bool StartsWithName(string[] words, string target)
+        {
+            int consumed = 0, i = 0;
+            while (i < words.Length && consumed < target.Length)
+            {
+                var w = words[i];
+                if (string.CompareOrdinal(target, consumed, w, 0, w.Length) != 0 || consumed + w.Length > target.Length)
+                    return false;
+                consumed += w.Length;
+                i++;
+            }
+            if (consumed != target.Length) return false;
+            if (i >= words.Length) return true;
+
+            var next = words[i];
+            // "v" followed by a number is a version ("Game v 1"), not "Game V".
+            if (next == "v" && i + 1 < words.Length && words[i + 1].All(char.IsDigit)) return true;
+            return !SequelWords.Contains(next);
+        }
 
         public JsonSourceScraper(string sourceName, string sourceUrl)
         {
@@ -50,10 +139,11 @@ namespace HydraTorrent.Scrapers
                     var validation = JsonSourceValidator.Validate(root);
                     if (validation.IsValid)
                     {
-                        _repackList = root.Downloads;
+                        _repackList = Usable(root.Downloads);
                         _isLoaded = true;
                         _lastLoadTime = DateTime.Now;
                         _isIndexBuilt = false; // Сбрасываем индекс при новой загрузке
+                        _titleIndex = null;
                         System.Diagnostics.Debug.WriteLine($"[{_sourceName}] Loaded directly: {validation.ValidItemsCount} valid repacks");
                         HydraTorrent.logger.Info($"[{_sourceName}] Loaded directly: {validation.ValidItemsCount} valid repacks");
 
@@ -89,10 +179,11 @@ namespace HydraTorrent.Scrapers
                     var validation = JsonSourceValidator.Validate(rootCf);
                     if (validation.IsValid)
                     {
-                        _repackList = rootCf.Downloads;
+                        _repackList = Usable(rootCf.Downloads);
                         _isLoaded = true;
                         _lastLoadTime = DateTime.Now;
                         _isIndexBuilt = false; // Сбрасываем индекс при новой загрузке
+                        _titleIndex = null;
                         System.Diagnostics.Debug.WriteLine($"[{_sourceName}] Loaded via WebView2: {validation.ValidItemsCount} valid repacks");
                         HydraTorrent.logger.Info($"[{_sourceName}] Loaded via WebView2: {validation.ValidItemsCount} valid repacks");
 
@@ -136,27 +227,12 @@ namespace HydraTorrent.Scrapers
                 if (string.IsNullOrEmpty(repack.Title))
                     continue;
 
-                // Разбиваем название на слова (добавлены знаки препинания: : , ; ! ? ' ")
-                var title = repack.Title.ToLowerInvariant();
-                var words = System.Text.RegularExpressions.Regex.Split(title, @"[\s\-_\.\(\)\[\]:,;!?'""\+]+")
-                    .Where(w => w.Length >= 2) // Игнорируем слова короче 2 символов
-                    .ToList();
-
-                foreach (var word in words)
+                foreach (var word in Tokenize(repack.Title, includeCompounds: true))
                 {
-                    if (!_searchIndex.ContainsKey(word))
-                    {
-                        _searchIndex[word] = new HashSet<HydraRepack>();
-                    }
-                    _searchIndex[word].Add(repack);
+                    if (!_searchIndex.TryGetValue(word, out var set))
+                        _searchIndex[word] = set = new HashSet<HydraRepack>();
+                    set.Add(repack);
                 }
-
-                // Также добавляем полное название для точного поиска
-                if (!_searchIndex.ContainsKey(title))
-                {
-                    _searchIndex[title] = new HashSet<HydraRepack>();
-                }
-                _searchIndex[title].Add(repack);
             }
 
             _isIndexBuilt = true;
@@ -164,24 +240,56 @@ namespace HydraTorrent.Scrapers
             HydraTorrent.logger.Info($"[{_sourceName}] Search index built: {_searchIndex.Count} unique words");
         }
 
-        private long ParseSizeToBytes(string sizeString)
+        private static readonly Regex Apostrophes = new Regex(@"['’‘`´]", RegexOptions.Compiled);
+        private static readonly Regex NonWord = new Regex(@"[^\p{L}\p{N}]+", RegexOptions.Compiled);
+
+        /// <summary>
+        /// Splits a title or query into lowercase search words. Apostrophes are dropped rather than split on,
+        /// so "Marvel's", "Marvel’s" and "Marvels" all become "marvels". With <paramref name="includeCompounds"/>
+        /// a hyphenated or dotted word also yields its joined form ("Spider-Man" → "spiderman"), so typing
+        /// either spelling finds it.
+        /// </summary>
+        internal static IEnumerable<string> Tokenize(string text, bool includeCompounds)
+        {
+            if (string.IsNullOrWhiteSpace(text)) yield break;
+
+            foreach (var chunk in Apostrophes.Replace(text.ToLowerInvariant(), "")
+                         .Split((char[])null, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var parts = NonWord.Split(chunk).Where(p => p.Length > 0).ToList();
+                foreach (var p in parts)
+                    if (p.Length >= 2 || char.IsDigit(p[0])) // keep "2" so "Spider-Man 2" is distinct
+                        yield return p;
+
+                if (includeCompounds && parts.Count > 1)
+                    yield return string.Concat(parts);
+            }
+        }
+
+        private static string Compact(string s) =>
+            NonWord.Replace(Apostrophes.Replace((s ?? "").ToLowerInvariant(), ""), "");
+
+        private static List<HydraRepack> Usable(List<HydraRepack> all)
+        {
+            return all?
+                .Where(r => !string.IsNullOrWhiteSpace(r.Title) && r.Uris != null && r.Uris.Any(JsonSourceValidator.IsUsableUri))
+                .ToList() ?? new List<HydraRepack>();
+        }
+
+        private static long ParseSizeToBytes(string sizeString)
         {
             if (string.IsNullOrEmpty(sizeString)) return 0;
 
-            var match = System.Text.RegularExpressions.Regex.Match(
-                sizeString,
-                @"([\d\.]+)\s*(GB|MB|KB|TB)",
-                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-
+            var match = Regex.Match(sizeString, @"([\d\.,]+)\s*(TB|GB|MB|KB)", RegexOptions.IgnoreCase);
             if (!match.Success) return 0;
 
-            if (!double.TryParse(match.Groups[1].Value, System.Globalization.NumberStyles.Any,
-                System.Globalization.CultureInfo.InvariantCulture, out double value))
+            if (!double.TryParse(match.Groups[1].Value.Replace(',', '.'), NumberStyles.Any,
+                CultureInfo.InvariantCulture, out double value))
             {
                 return 0;
             }
 
-            string unit = match.Groups[2].Value.ToUpper();
+            string unit = match.Groups[2].Value.ToUpperInvariant();
             return unit switch
             {
                 "TB" => (long)(value * 1024 * 1024 * 1024 * 1024),
@@ -192,129 +300,109 @@ namespace HydraTorrent.Scrapers
             };
         }
 
-        public async Task<List<TorrentResult>> SearchAsync(string query, HttpClient client)
+        private TorrentResult ToResult(HydraRepack r)
+        {
+            var uris = r.Uris.Where(JsonSourceValidator.IsUsableUri).Select(u => u.Trim()).Distinct().ToList();
+            var result = new TorrentResult
+            {
+                Name = r.Title,
+                Size = r.FileSize ?? "N/A",
+                Magnet = uris.FirstOrDefault(u => u.StartsWith("magnet:", StringComparison.OrdinalIgnoreCase)) ?? "",
+                Uris = uris,
+                Source = _sourceName,
+                Year = (r.UploadDate != null && r.UploadDate.Length >= 4) ? r.UploadDate.Substring(0, 4) : "",
+                UploadDate = !string.IsNullOrEmpty(r.UploadDate) &&
+                             DateTime.TryParse(r.UploadDate, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var date)
+                    ? date
+                    : (DateTime?)null,
+                SizeBytes = ParseSizeToBytes(r.FileSize),
+                RepackType = TorrentResult.DetectRepackType(r.Title)
+            };
+            result.Version = result.VersionInfo.Display;
+            return result;
+        }
+
+        /// <param name="regex">When set, titles are matched with this pattern instead of the word index.</param>
+        public async Task<List<TorrentResult>> SearchAsync(string query, HttpClient client, Regex regex = null)
         {
             await LoadDataAsync(client);
 
-            if (string.IsNullOrWhiteSpace(query) || !_isLoaded)
+            if (!_isLoaded || (regex == null && string.IsNullOrWhiteSpace(query)))
                 return new List<TorrentResult>();
 
-            // Строим индекс если ещё не построен
-            if (!_isIndexBuilt)
-            {
-                BuildSearchIndex();
-            }
+            if (regex != null)
+                return SearchRegex(regex);
 
-            var lowerQuery = query.ToLowerInvariant();
-            
-            // Разбиваем запрос на слова (добавлены знаки препинания: : , ; ! ? ' ")
-            var queryWords = System.Text.RegularExpressions.Regex.Split(lowerQuery, @"[\s\-_\.\(\)\[\]:,;!?'""\+]+")
-                .Where(w => w.Length >= 2)
-                .ToList();
+            if (!_isIndexBuilt)
+                BuildSearchIndex();
+
+            var queryWords = Tokenize(query, includeCompounds: false).Distinct().ToList();
+
+            // Last resort: compare with all punctuation and spacing removed.
+            var compactQuery = Compact(query);
+            IEnumerable<HydraRepack> FullScan() => compactQuery.Length == 0
+                ? Enumerable.Empty<HydraRepack>()
+                : _repackList.Where(r => Compact(r.Title).Contains(compactQuery));
+
+            if (queryWords.Count == 0)
+                return FullScan().Select(ToResult).ToList();
 
             HashSet<HydraRepack> candidates = null;
 
-            // Если запрос состоит из одного слова или фразы
-            if (queryWords.Count == 0)
-            {
-                // Fallback на полный поиск
-                return _repackList
-                    .Where(r => !string.IsNullOrEmpty(r.Title) && r.Title.ToLowerInvariant().Contains(lowerQuery))
-                    .Select(r => new TorrentResult
-                    {
-                        Name = r.Title,
-                        Size = r.FileSize ?? "N/A",
-                        Magnet = r.Uris?.FirstOrDefault(u => u.StartsWith("magnet:")) ?? "",
-                        Source = _sourceName,
-                        Year = (r.UploadDate != null && r.UploadDate.Length >= 4) ? r.UploadDate.Substring(0, 4) : "",
-                        UploadDate = !string.IsNullOrEmpty(r.UploadDate) && DateTime.TryParse(r.UploadDate, out var date)
-                            ? date
-                            : null,
-                        SizeBytes = ParseSizeToBytes(r.FileSize),
-                        RepackType = TorrentResult.DetectRepackType(r.Title)
-                    })
-                    .ToList();
-            }
-
-            // Используем индекс для быстрого поиска
             foreach (var word in queryWords)
             {
-                if (_searchIndex.TryGetValue(word, out var matches))
-                {
-                    if (candidates == null)
-                    {
-                        candidates = new HashSet<HydraRepack>(matches);
-                    }
-                    else
-                    {
-                        // Пересечение - оставляем только те, что содержат ВСЕ слова
-                        candidates.IntersectWith(matches);
-                    }
-                }
+                // Prefix match, so "marvel" also finds "marvels" and "remaster" finds "remastered".
+                // Exact hits alone are not enough: some titles are spelled "Marvel", others "Marvels".
+                // Numbers must match exactly, or "Spider-Man 2" would match every "(2022)".
+                HashSet<HydraRepack> matches;
+                if (word.All(char.IsDigit))
+                    matches = _searchIndex.TryGetValue(word, out var exact)
+                        ? new HashSet<HydraRepack>(exact) : new HashSet<HydraRepack>();
                 else
-                {
-                    // Если хотя бы одно слово не найдено, ищем частичные совпадения
-                    var partialMatches = _searchIndex
-                        .Where(kvp => kvp.Key.Contains(word))
-                        .SelectMany(kvp => kvp.Value)
-                        .ToHashSet();
+                    matches = new HashSet<HydraRepack>(_searchIndex
+                        .Where(kvp => kvp.Key.StartsWith(word, StringComparison.Ordinal))
+                        .SelectMany(kvp => kvp.Value));
 
-                    if (partialMatches.Any())
+                if (matches.Count == 0)
+                {
+                    candidates = new HashSet<HydraRepack>();
+                    break;
+                }
+
+                if (candidates == null) candidates = new HashSet<HydraRepack>(matches);
+                else candidates.IntersectWith(matches);
+            }
+
+            if (candidates == null || candidates.Count == 0)
+                return FullScan().Select(ToResult).ToList();
+
+            return candidates.Select(ToResult).ToList();
+        }
+
+        private List<TorrentResult> SearchRegex(Regex regex)
+        {
+            var results = new List<TorrentResult>();
+            int timeouts = 0;
+
+            foreach (var r in _repackList)
+            {
+                try
+                {
+                    if (regex.IsMatch(r.Title))
+                        results.Add(ToResult(r));
+                }
+                catch (RegexMatchTimeoutException)
+                {
+                    // Pathological pattern: skip this title, give up if it keeps happening.
+                    if (++timeouts > 20)
                     {
-                        if (candidates == null)
-                        {
-                            candidates = partialMatches;
-                        }
-                        else
-                        {
-                            candidates.IntersectWith(partialMatches);
-                        }
-                    }
-                    else
-                    {
-                        // Слово вообще не найдено - возвращаем пустой результат
-                        candidates = new HashSet<HydraRepack>();
+                        HydraTorrent.logger.Warn($"[{_sourceName}] Regex search aborted after repeated timeouts: {regex}");
                         break;
                     }
                 }
             }
 
-            // Если ничего не найдено через индекс, делаем fallback на полный поиск
-            if (candidates == null || candidates.Count == 0)
-            {
-                return _repackList
-                    .Where(r => !string.IsNullOrEmpty(r.Title) && r.Title.ToLowerInvariant().Contains(lowerQuery))
-                    .Select(r => new TorrentResult
-                    {
-                        Name = r.Title,
-                        Size = r.FileSize ?? "N/A",
-                        Magnet = r.Uris?.FirstOrDefault(u => u.StartsWith("magnet:")) ?? "",
-                        Source = _sourceName,
-                        Year = (r.UploadDate != null && r.UploadDate.Length >= 4) ? r.UploadDate.Substring(0, 4) : "",
-                        UploadDate = !string.IsNullOrEmpty(r.UploadDate) && DateTime.TryParse(r.UploadDate, out var date)
-                            ? date
-                            : null,
-                        SizeBytes = ParseSizeToBytes(r.FileSize),
-                        RepackType = TorrentResult.DetectRepackType(r.Title)
-                    })
-                    .ToList();
-            }
-
-            return candidates
-                .Select(r => new TorrentResult
-                {
-                    Name = r.Title,
-                    Size = r.FileSize ?? "N/A",
-                    Magnet = r.Uris?.FirstOrDefault(u => u.StartsWith("magnet:")) ?? "",
-                    Source = _sourceName,
-                    Year = (r.UploadDate != null && r.UploadDate.Length >= 4) ? r.UploadDate.Substring(0, 4) : "",
-                    UploadDate = !string.IsNullOrEmpty(r.UploadDate) && DateTime.TryParse(r.UploadDate, out var date)
-                        ? date
-                        : null,
-                    SizeBytes = ParseSizeToBytes(r.FileSize),
-                    RepackType = TorrentResult.DetectRepackType(r.Title)
-                })
-                .ToList();
+            return results;
         }
     }
 }

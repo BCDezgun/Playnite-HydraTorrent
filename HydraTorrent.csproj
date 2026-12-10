@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
   <PropertyGroup>
@@ -8,7 +8,7 @@
     <AppDesignerFolder>Properties</AppDesignerFolder>
     <RootNamespace>HydraTorrentPlugin</RootNamespace>
     <AssemblyName>HydraTorrent</AssemblyName>
-    <TargetFrameworkVersion>v4.6.2</TargetFrameworkVersion>
+    <TargetFrameworkVersion>v4.7.2</TargetFrameworkVersion>
     <FileAlignment>512</FileAlignment>
     <Deterministic>true</Deterministic>
     <ProjectGuid>{2351B5C1-6E28-4B79-A1D9-90FDA53B5417}</ProjectGuid>
@@ -61,9 +61,50 @@
     </Reference>
     <Reference Include="PresentationCore" />
     <Reference Include="PresentationFramework" />
-    <Reference Include="QBittorrent.Client, Version=1.9.24285.1, Culture=neutral, processorArchitecture=MSIL">
-      <HintPath>packages\QBittorrent.Client.1.9.24285.1\lib\netstandard2.0\QBittorrent.Client.dll</HintPath>
+    <Reference Include="MonoTorrent">
+      <HintPath>packages\MonoTorrent.3.0.2\lib\net472\MonoTorrent.dll</HintPath>
     </Reference>
+    <Reference Include="MonoTorrent.BEncoding">
+      <HintPath>packages\MonoTorrent.3.0.2\lib\net472\MonoTorrent.BEncoding.dll</HintPath>
+    </Reference>
+    <Reference Include="MonoTorrent.Client">
+      <HintPath>packages\MonoTorrent.3.0.2\lib\net472\MonoTorrent.Client.dll</HintPath>
+    </Reference>
+    <Reference Include="MonoTorrent.Connections">
+      <HintPath>packages\MonoTorrent.3.0.2\lib\net472\MonoTorrent.Connections.dll</HintPath>
+    </Reference>
+    <Reference Include="MonoTorrent.Dht">
+      <HintPath>packages\MonoTorrent.3.0.2\lib\net472\MonoTorrent.Dht.dll</HintPath>
+    </Reference>
+    <Reference Include="MonoTorrent.Factories">
+      <HintPath>packages\MonoTorrent.3.0.2\lib\net472\MonoTorrent.Factories.dll</HintPath>
+    </Reference>
+    <Reference Include="MonoTorrent.Messages">
+      <HintPath>packages\MonoTorrent.3.0.2\lib\net472\MonoTorrent.Messages.dll</HintPath>
+    </Reference>
+    <Reference Include="MonoTorrent.PiecePicking">
+      <HintPath>packages\MonoTorrent.3.0.2\lib\net472\MonoTorrent.PiecePicking.dll</HintPath>
+    </Reference>
+    <Reference Include="MonoTorrent.PieceWriter">
+      <HintPath>packages\MonoTorrent.3.0.2\lib\net472\MonoTorrent.PieceWriter.dll</HintPath>
+    </Reference>
+    <Reference Include="MonoTorrent.PortForwarding">
+      <HintPath>packages\MonoTorrent.3.0.2\lib\net472\MonoTorrent.PortForwarding.dll</HintPath>
+    </Reference>
+    <Reference Include="MonoTorrent.Trackers">
+      <HintPath>packages\MonoTorrent.3.0.2\lib\net472\MonoTorrent.Trackers.dll</HintPath>
+    </Reference>
+    <Reference Include="Mono.Nat">
+      <HintPath>packages\MonoTorrent.3.0.2\lib\net472\Mono.Nat.dll</HintPath>
+    </Reference>
+    <Reference Include="ReusableTasks">
+      <HintPath>packages\ReusableTasks.4.0.0\lib\netstandard2.0\ReusableTasks.dll</HintPath>
+    </Reference>
+    <Reference Include="StandardSocketsHttpHandler">
+      <HintPath>packages\StandardSocketsHttpHandler.2.2.0.4\lib\netstandard2.0\StandardSocketsHttpHandler.dll</HintPath>
+    </Reference>
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
     <Reference Include="System" />
     <Reference Include="System.Buffers, Version=4.0.5.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
       <HintPath>packages\System.Buffers.4.6.1\lib\net462\System.Buffers.dll</HintPath>
@@ -101,9 +142,11 @@
     <Reference Include="PresentationCore" />
 	<Reference Include="Playnite.FullscreenApp">
       <HintPath>C:\Users\Admin\AppData\Local\Playnite\Playnite.FullscreenApp.exe</HintPath>
+      <Private>False</Private>
     </Reference>
     <Reference Include="System.Windows.Interactivity">
       <HintPath>C:\Users\Admin\AppData\Local\Playnite\System.Windows.Interactivity.dll</HintPath>
+      <Private>False</Private>
     </Reference>
     <Reference Include="System.Xml.Linq" />
     <Reference Include="System.Data.DataSetExtensions" />
@@ -123,6 +166,15 @@
     <Compile Include="HydraTorrentSettingsView.xaml.cs">
       <DependentUpon>HydraTorrentSettingsView.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Models\DownloadOption.cs" />
+    <Compile Include="Models\ReleaseVersion.cs" />
+    <Compile Include="Services\ArchiveExtractor.cs" />
+    <Compile Include="Services\Downloads\DownloadManager.cs" />
+    <Compile Include="Services\Downloads\DownloadModels.cs" />
+    <Compile Include="Services\Downloads\HttpDownloader.cs" />
+    <Compile Include="Services\Downloads\TorrentDownloader.cs" />
+    <Compile Include="Services\Downloads\Hosters\GofileResolver.cs" />
+    <Compile Include="Services\Downloads\Hosters\HosterResolver.cs" />
     <Compile Include="Models\ExecutableCandidate.cs" />
     <Compile Include="Models\GamePreviewInfo.cs" />
     <Compile Include="Models\GameType.cs" />
@@ -143,16 +195,15 @@
     <Compile Include="Services\ICompletedManager.cs" />
     <Compile Include="Services\IGameSetupService.cs" />
     <Compile Include="Services\IStatisticsManager.cs" />
-    <Compile Include="Services\ITorrentClient.cs" />
     <Compile Include="Services\ITorrentMonitor.cs" />
     <Compile Include="Services\LruCache.cs" />
-    <Compile Include="Services\QBittorrentClientAdapter.cs" />
-    <Compile Include="Services\QBittorrentClientFactory.cs" />
     <Compile Include="Services\RemovedHashesManager.cs" />
     <Compile Include="Services\SecureStorage.cs" />
     <Compile Include="Services\ServiceContainer.cs" />
     <Compile Include="Services\SteamGridDbService.cs" />
     <Compile Include="Services\SteamMetadataService.cs" />
+    <Compile Include="Services\HydraCatalogueService.cs" />
+    <Compile Include="Services\SteamCatalogueService.cs" />
     <Compile Include="Services\StatisticsManager.cs" />
     <Compile Include="Services\TorrentMonitor.cs" />
     <Compile Include="Views\DownloadProgressView.xaml.cs">
@@ -160,6 +211,9 @@
     </Compile>
     <Compile Include="Views\ExecutableSelectionWindow.xaml.cs">
       <DependentUpon>ExecutableSelectionWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\CatalogueView.xaml.cs">
+      <DependentUpon>CatalogueView.xaml</DependentUpon>
     </Compile>
     <Compile Include="Views\HydraHubView.xaml.cs">
       <DependentUpon>HydraHubView.xaml</DependentUpon>
@@ -209,6 +263,10 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Page Include="Views\CatalogueView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="Views\HydraHubView.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
@@ -225,13 +283,12 @@
   
   <!-- Встраиваем DLL-ки в ресурсы для изоляции зависимостей без изменения IL -->
   <ItemGroup>
-    <EmbeddedResource Include="$(OutputPath)DiscordRPC.dll" Condition="Exists('$(OutputPath)DiscordRPC.dll')">
+    <!-- Taken from packages\, not $(OutputPath): the output folder is empty on a clean build, which
+         silently dropped these and broke the plugin (Toolbox strips Newtonsoft.Json from the .pext). -->
+    <EmbeddedResource Include="packages\DiscordRichPresence.1.0.95\lib\net35\DiscordRPC.dll">
       <LogicalName>HydraTorrent.DiscordRPC.dll</LogicalName>
     </EmbeddedResource>
-    <EmbeddedResource Include="$(OutputPath)QBittorrent.Client.dll" Condition="Exists('$(OutputPath)QBittorrent.Client.dll')">
-      <LogicalName>HydraTorrent.QBittorrent.Client.dll</LogicalName>
-    </EmbeddedResource>
-    <EmbeddedResource Include="$(OutputPath)Newtonsoft.Json.dll" Condition="Exists('$(OutputPath)Newtonsoft.Json.dll')">
+    <EmbeddedResource Include="packages\Newtonsoft.Json.13.0.3\lib\net45\Newtonsoft.Json.dll">
       <LogicalName>HydraTorrent.Newtonsoft.Json.dll</LogicalName>
     </EmbeddedResource>
   </ItemGroup>

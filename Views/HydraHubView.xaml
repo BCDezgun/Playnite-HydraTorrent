@@ -61,6 +61,7 @@
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
 
                         <TextBox x:Name="txtSearch" Height="40" FontSize="18" Padding="15,0" 
@@ -73,7 +74,32 @@
                             </TextBox.Resources>
                         </TextBox>
 
-                        <Button x:Name="btnSearch" Grid.Column="1" Content="{DynamicResource LOC_HydraTorrent_SearchButton}" Height="40" Width="120" 
+                        <!-- Regex mode: the query is matched as a regular expression against release titles -->
+                        <ToggleButton x:Name="btnRegex" Grid.Column="1" Width="48" Height="40" Margin="10,0,0,0"
+                                      Content=".*" FontFamily="Consolas" FontSize="16" FontWeight="Bold" Cursor="Hand"
+                                      ToolTip="{DynamicResource LOC_HydraTorrent_RegexToggleTooltip}"
+                                      Checked="BtnRegex_Changed" Unchecked="BtnRegex_Changed">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border x:Name="bd" CornerRadius="20" BorderThickness="1" BorderBrush="#88FFFFFF" Background="Transparent">
+                                        <ContentPresenter x:Name="cp" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                          TextElement.Foreground="#AAFFFFFF"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="bd" Property="Background" Value="#22FFFFFF"/>
+                                        </Trigger>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter TargetName="bd" Property="Background" Value="#2ECC71"/>
+                                            <Setter TargetName="bd" Property="BorderBrush" Value="#2ECC71"/>
+                                            <Setter TargetName="cp" Property="TextElement.Foreground" Value="White"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                        </ToggleButton>
+
+                        <Button x:Name="btnSearch" Grid.Column="2" Content="{DynamicResource LOC_HydraTorrent_SearchButton}" Height="40" Width="120"
                                 Margin="10,0,0,0" Click="BtnSearch_Click" FontSize="16" Cursor="Hand">
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
@@ -260,9 +286,15 @@
                                                      IsChecked="True" Margin="0,0,0,4" Cursor="Hand" Checked="RbTypeFilter_Changed"/>
                                         <RadioButton x:Name="rbTypeRepack" Content="{DynamicResource LOC_HydraTorrent_TypeRepack}" Foreground="White" 
                                                      Margin="0,0,0,4" Cursor="Hand" Checked="RbTypeFilter_Changed"/>
-                                        <RadioButton x:Name="rbTypePortable" Content="{DynamicResource LOC_HydraTorrent_TypePortable}" Foreground="White" 
+                                        <RadioButton x:Name="rbTypePortable" Content="{DynamicResource LOC_HydraTorrent_TypePortable}" Foreground="White"
                                                      Cursor="Hand" Checked="RbTypeFilter_Changed"/>
                                     </StackPanel>
+
+                                    <TextBlock Text="{DynamicResource LOC_HydraTorrent_VersionFilter}" Foreground="White" FontSize="14" Margin="0,20,0,8"/>
+                                    <CheckBox x:Name="chkLatestOnly" Content="{DynamicResource LOC_HydraTorrent_LatestVersionOnly}"
+                                              Foreground="White" Cursor="Hand"
+                                              ToolTip="{DynamicResource LOC_HydraTorrent_LatestVersionOnlyTooltip}"
+                                              Checked="ChkLatestOnly_Changed" Unchecked="ChkLatestOnly_Changed"/>
                                 </StackPanel>
                             </Grid>
                         </Border>
@@ -273,13 +305,38 @@
                                   Visibility="Collapsed" Opacity="0">
                             <ListView.View>
                                 <GridView>
-                                    <GridViewColumn Header="{DynamicResource LOC_HydraTorrent_ColumnName}" 
-                                                    Width="{Binding ElementName=lstResults, Path=ActualWidth, 
-                                                                    Converter={StaticResource ColumnWidthConverter}, 
-                                                                    ConverterParameter=0.69}">
+                                    <GridViewColumn Header="{DynamicResource LOC_HydraTorrent_ColumnName}"
+                                                    Width="{Binding ElementName=lstResults, Path=ActualWidth,
+                                                                    Converter={StaticResource ColumnWidthConverter},
+                                                                    ConverterParameter=0.515}">
                                         <GridViewColumn.CellTemplate>
                                             <DataTemplate>
-                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" Foreground="White"/>
+                                                <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" TextTrimming="CharacterEllipsis" Foreground="White"/>
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                    <GridViewColumn Width="{Binding ElementName=lstResults, Path=ActualWidth,
+                                                    Converter={StaticResource ColumnWidthConverter},
+                                                    ConverterParameter=0.12}">
+                                        <GridViewColumn.Header>
+                                            <GridViewColumnHeader x:Name="HeaderVersion"
+                                                                    Content="{DynamicResource LOC_HydraTorrent_ColumnVersion}"
+                                                                    Click="HeaderVersion_Click"
+                                                                    Cursor="Hand"/>
+                                        </GridViewColumn.Header>
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Version}" ToolTip="{Binding Version}" TextTrimming="CharacterEllipsis" Foreground="White"/>
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                    <GridViewColumn Header="{DynamicResource LOC_HydraTorrent_ColumnLinks}"
+                                                    Width="{Binding ElementName=lstResults, Path=ActualWidth,
+                                                                    Converter={StaticResource ColumnWidthConverter},
+                                                                    ConverterParameter=0.08}">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding LinkTypes}" TextTrimming="CharacterEllipsis" Foreground="#BBBBBB"/>
                                             </DataTemplate>
                                         </GridViewColumn.CellTemplate>
                                     </GridViewColumn>
@@ -298,10 +355,10 @@
                                             </DataTemplate>
                                         </GridViewColumn.CellTemplate>
                                     </GridViewColumn>
-                                    <GridViewColumn Header="{DynamicResource LOC_HydraTorrent_ColumnSource}" DisplayMemberBinding="{Binding Source}" 
-                                                    Width="{Binding ElementName=lstResults, Path=ActualWidth, 
-                                                                    Converter={StaticResource ColumnWidthConverter}, 
-                                                                    ConverterParameter=0.125}"/>
+                                    <GridViewColumn Header="{DynamicResource LOC_HydraTorrent_ColumnSource}" DisplayMemberBinding="{Binding Source}"
+                                                    Width="{Binding ElementName=lstResults, Path=ActualWidth,
+                                                                    Converter={StaticResource ColumnWidthConverter},
+                                                                    ConverterParameter=0.10}"/>
                                     <GridViewColumn Width="{Binding ElementName=lstResults, Path=ActualWidth,
                                                     Converter={StaticResource ColumnWidthConverter},
                                                     ConverterParameter=0.09}">
@@ -329,6 +386,12 @@
                     <TextBlock x:Name="txtStatus" Text="{DynamicResource LOC_HydraTorrent_SearchPlaceholder}" 
                                VerticalAlignment="Bottom" HorizontalAlignment="Center" Foreground="#888"/>
                 </Grid>
+            </TabItem>
+
+            <TabItem x:Name="tabCatalogue" Header="{DynamicResource LOC_HydraTorrent_TabCatalogue}" Cursor="Hand">
+                <!-- Filled in code: a typed XAML element would generate "HydraTorrent.Views.CatalogueView",
+                     which the compiler resolves against the HydraTorrent plugin class. -->
+                <ContentControl x:Name="catalogueHost"/>
             </TabItem>
 
             <TabItem x:Name="tabDownloads" Header="{DynamicResource LOC_HydraTorrent_TabDownloads}" Cursor="Hand">
@@ -421,7 +484,7 @@
                                                        FontSize="11"
                                                        FontWeight="Bold"/>
                                             <TextBlock x:Name="lblCurrentSpeed"
-                   Text="0 Кбит/с"
+                   Text="—"
                    Foreground="#4FC3F7"
                    FontSize="18"/>
                                         </StackPanel>
@@ -433,7 +496,7 @@
                                                        FontSize="11"
                                                        FontWeight="Bold"/>
                                             <TextBlock x:Name="lblMaxSpeed"
-                   Text="0 Кбит/с"
+                   Text="—"
                    Foreground="#4FC3F7"
                    FontSize="18"/>
                                         </StackPanel>
@@ -448,7 +511,7 @@
                    FontSize="11"
                    FontWeight="Bold"/>
                                             <TextBlock x:Name="lblCurrentUploadSpeed"
-                   Text="0 Кбит/с"
+                   Text="—"
                    Foreground="#2ECC71"
                    FontSize="18"/>
                                         </StackPanel>
@@ -462,7 +525,7 @@
                    FontSize="11"
                    FontWeight="Bold"/>
                                             <TextBlock x:Name="lblMaxUploadSpeed"
-                   Text="0 Кбит/с"
+                   Text="—"
                    Foreground="#2ECC71"
                    FontSize="18"/>
                                         </StackPanel>
@@ -480,7 +543,7 @@
                                                      BorderThickness="0"/>
 
                                         <Grid Margin="0,8,0,0">
-                                            <TextBlock x:Name="lblDownloadedAmount" Text="0 ГБ / 0 ГБ" 
+                                            <TextBlock x:Name="lblDownloadedAmount" Text="" 
                                                        Foreground="#AAA" FontSize="11"/>
                                             <TextBlock x:Name="lblETA" Text="{DynamicResource LOC_HydraTorrent_NoETA}"  Foreground="#AAA" 
                                                        FontSize="11" HorizontalAlignment="Right"/>

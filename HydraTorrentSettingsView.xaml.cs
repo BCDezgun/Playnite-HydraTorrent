@@ -2,7 +2,6 @@
 using HydraTorrent.Services;
 using Newtonsoft.Json.Linq;
 using Playnite.SDK;
-using QBittorrent.Client;
 using System;
 using System.Collections.Generic;
 using System.Net.Http;
@@ -27,22 +26,40 @@ namespace HydraTorrent
             // Связываем View и ViewModel для корректного сохранения
             viewModel.SettingsView = this;
 
-            txtPassword.Password = viewModel.Settings.QBittorrentPassword ?? "";
             LoadSources();
             CheckWebView2Status();
+            ShowEngineStatus();
+        }
+
+        // ────────────────────────────────────────────────────────────────
+        // Download engine status
+        // ────────────────────────────────────────────────────────────────
+
+        private void ShowEngineStatus()
+        {
+            var downloads = HydraTorrent.Instance?.Downloads;
+            if (downloads != null && downloads.IsRunning)
+            {
+                txtEngineStatus.Text = string.Format(
+                    ResourceProvider.GetString("LOC_HydraTorrent_EngineRunning"),
+                    downloads.TorrentListenPort, downloads.DhtNodeCount, downloads.GetAll().Count);
+                txtEngineStatus.Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(46, 204, 113));
+            }
+            else
+            {
+                txtEngineStatus.Text = ResourceProvider.GetString("LOC_HydraTorrent_EngineStopped");
+                txtEngineStatus.Foreground = System.Windows.Media.Brushes.Orange;
+            }
+
+            var sevenZip = ArchiveExtractor.FindSevenZip();
+            txtExtractorStatus.Text = sevenZip != null
+                ? string.Format(ResourceProvider.GetString("LOC_HydraTorrent_SevenZipFound"), sevenZip)
+                : ResourceProvider.GetString("LOC_HydraTorrent_SevenZipMissing");
         }
 
         // ────────────────────────────────────────────────────────────────
         // События элементов управления
         // ────────────────────────────────────────────────────────────────
-
-        private void txtPassword_PasswordChanged(object sender, RoutedEventArgs e)
-        {
-            if (viewModel.Settings != null)
-            {
-                viewModel.Settings.QBittorrentPassword = txtPassword.Password;
-            }
-        }
 
         private void BrowseDefaultPath_Click(object sender, RoutedEventArgs e)
         {
@@ -62,42 +79,6 @@ namespace HydraTorrent
                 UseShellExecute = true
             });
             e.Handled = true;
-        }
-
-        private async void TestConnection_Click(object sender, RoutedEventArgs e)
-        {
-            var settings = viewModel.Settings;
-
-            if (!settings.UseQbittorrent)
-            {
-                API.Instance.Dialogs.ShowMessage(
-                    ResourceProvider.GetString("LOC_HydraTorrent_QBittorrentDisabled"),
-                    ResourceProvider.GetString("LOC_HydraTorrent_ConnectionTest"));
-                return;
-            }
-
-            string password = txtPassword.Password ?? "";
-            HydraTorrent.logger.Info($"[TestConnection] Host: {settings.QBittorrentHost}, Port: {settings.QBittorrentPort}, User: {settings.QBittorrentUsername}, Password length: {password.Length}");
-
-            var url = new Uri($"http://{settings.QBittorrentHost}:{settings.QBittorrentPort}");
-            var client = new QBittorrentClient(url);
-
-            try
-            {
-                await client.LoginAsync(settings.QBittorrentUsername, password);
-                var version = await client.GetApiVersionAsync();
-
-                API.Instance.Dialogs.ShowMessage(
-                    string.Format(ResourceProvider.GetString("LOC_HydraTorrent_ConnectionSuccess"), version),
-                    ResourceProvider.GetString("LOC_HydraTorrent_Success"));
-            }
-            catch (Exception ex)
-            {
-                HydraTorrent.logger.Error(ex, "[TestConnection] Ошибка подключения");
-                API.Instance.Dialogs.ShowErrorMessage(
-                    $"Type: {ex.GetType().Name}\nMessage: {ex.Message}\n\nInner: {ex.InnerException?.Message}",
-                    ResourceProvider.GetString("LOC_HydraTorrent_ConnectionErrorTitle"));
-            }
         }
 
         // ────────────────────────────────────────────────────────────────
@@ -187,7 +168,7 @@ namespace HydraTorrent
                     Text = entry.Url,
                     Margin = new Thickness(0, 0, 10, 0),
                     VerticalContentAlignment = VerticalAlignment.Center,
-                    Tag = "Введите URL JSON-источника..."
+                    Tag = Playnite.SDK.ResourceProvider.GetString("LOC_HydraTorrent_SourceHint")
                 };
 
                 _urlBox.TextChanged += (s, e) =>
@@ -216,7 +197,7 @@ namespace HydraTorrent
                     Width = 30,
                     Height = 25,
                     Foreground = System.Windows.Media.Brushes.Red,
-                    ToolTip = "Удалить источник"
+                    ToolTip = Playnite.SDK.ResourceProvider.GetString("LOC_HydraTorrent_RemoveSource")
                 };
 
                 _removeBtn.Click += (s, e) => onRemove(this);
