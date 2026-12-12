@@ -121,6 +121,34 @@ HydraTorrent
 - `Models/ReleaseVersion.cs` parses `v1.2.3a`, `Build N`, `Update N`… from titles; `ScraperService.OrderByLatestVersion()` sorts and optionally keeps only the newest per base title. `ScraperService.BuildRegex()` handles regex mode and `/pattern/flags` literals.
 
 ────────────────────────────────────────────────────────────────
+### 1b. Steam backend via Aurelia (opt-in; hydralauncher/hydra#3209)
+────────────────────────────────────────────────────────────────
+
+Installs, updates, verifies and launches games the user owns on Steam, with no Steam client needed. [Aurelia](https://github.com/Drackrath/Aurelia) (GPL-3.0) is used **only as a separate process**. No code is linked, so the plugin's license is unaffected.
+
+| File | Purpose |
+|------|---------|
+| Services/Steam/AureliaInstaller.cs | Pinned release (0.5.8) + SHA-256 per architecture. Downloads to `<plugin data>/Aurelia/aurelia.exe`, verifies the hash, and deletes the file on mismatch |
+| Services/Steam/AureliaCli.cs | Process wrapper. Always `--json`, `CreateNoWindow`, all streams redirected. Results are read from stdout; progress/QR/guard events arrive as NDJSON on stderr. Cancelling writes `cancel` to stdin, then kills the process tree. The password is passed only in `AURELIA_PASSWORD`, never on the command line |
+| Services/Steam/AureliaJson.cs | Pure parsers for progress, errors (`{error,type,hint}`), health, library, backlog and `available`; exit code → error type |
+| Services/Steam/QrCodeEncoder.cs | Dependency-free QR encoder (byte mode, v1–10) for the QR sign-in |
+| Services/Downloads/SteamDownloader.cs | `IDownloadClient` for URIs `aurelia:<install\|update\|verify>/<appid>`, id `steam_<appid>`. Registry: `<plugin data>/Engine/steam/steam-downloads.json`. Pause = `install pause` (the daemon keeps the backlog), then resume |
+| HydraTorrent.Steam.cs | Settings glue, owned-library cache, import of owned games, Play/Uninstall controllers, Update/Verify menu items |
+| Views/SteamLoginView.xaml | QR sign-in, or password + Steam Guard |
+
+- **Launch modes** (`SteamLaunchModeIndex`): Automatic = `play <id>`; Standalone = `--steam-mode none` (no Steam client); Host = `--steam` (the installed Steam client provides P2P/lobbies/overlay). If Host is chosen but no Steam client is installed, launch falls back to Standalone.
+- Steam-backed games carry `TorrentResult.SteamAppId`. Completion runs through `TorrentMonitor` → `HydraTorrent.FinishSteamOperationAsync` (no extraction or setup wizard).
+- Not provided by design: an emulated Steamworks API (a `steam_api.dll` replacement). It would bypass Steam's ownership checks.
+
+### 1c. Catalogue (Views/CatalogueView.xaml)
+
+Store-style layout: a "Narrow by" filter rail on the left (available/owned toggles, year range, collapsible facet cards with counts), active-filter chips, list/grid results, and a details pane (hero image, review tone, facts, screenshots, sources) filled by `Services/SteamAppDetailsService.cs`. Formatting helpers live in `Services/CatalogueFormatting.cs`. Below 1180 px the details pane hides; below 860 px the rail folds.
+
+### 1d. Tests (Tests/HydraTorrent.Tests)
+
+MSTest, net472. It references the built `bin/Debug/HydraTorrent.dll`, so build the plugin with MSBuild first, then run `dotnet test Tests\HydraTorrent.Tests`. `Fakes/fake-aurelia.cmd` stands in for the CLI. The tests run windowless, and the QR test decodes its output with OpenCV if `python` + `cv2` are available.
+
+────────────────────────────────────────────────────────────────
 ### 2. Data Models (Models/)
 ────────────────────────────────────────────────────────────────
 
@@ -764,6 +792,9 @@ var actualPath = status.ContentPath;
 ## 📝 Changelog
 
 ### Unreleased
+- ✅ 🆕 Opt-in Steam backend via Aurelia: QR / password + Steam Guard sign-in, install/update/verify in the download queue with pause/resume/cancel, launch with or without the Steam client, uninstall
+- ✅ 🆕 Redesigned store-style catalogue (filter rail, chips, grid/list, details pane with screenshots; "owned on Steam" filter and "Install with Steam")
+- ✅ 🆕 Unit/integration test project (Tests/HydraTorrent.Tests)
 - ✅ 🆕 Built-in download engine replaces qBittorrent (MonoTorrent: DHT, PEX, LPD, UPnP, fast resume)
 - ✅ 🆕 Direct downloads with multi-connection resume (PixelDrain, Gofile, MediaFire, Rootz, FileKeeper, FuckingFast)
 - ✅ 🆕 Download source picker + preferred method setting

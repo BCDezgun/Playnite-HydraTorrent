@@ -27,7 +27,6 @@ namespace HydraTorrent.Services
         public static ReviewTone ToneOf(string reviewSummary)
         {
             var label = ReviewLabel(reviewSummary).ToLowerInvariant();
-            if (label.Length == 0) return ReviewTone.None;
             if (label.Contains("mixed")) return ReviewTone.Mixed;
             if (label.Contains("negative")) return ReviewTone.Negative;
             if (label.Contains("positive")) return ReviewTone.Positive;

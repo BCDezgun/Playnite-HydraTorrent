@@ -40,7 +40,7 @@ namespace HydraTorrent.Tests
         public void CapacityAndAlignmentTables()
         {
             Assert.AreEqual(16, QrCodeEncoder.NumDataCodewords(1, QrErrorCorrection.Medium));
-            Assert.AreEqual(62, QrCodeEncoder.NumDataCodewords(4, QrErrorCorrection.Medium));
+            Assert.AreEqual(64, QrCodeEncoder.NumDataCodewords(4, QrErrorCorrection.Medium));
             Assert.AreEqual(216, QrCodeEncoder.NumDataCodewords(10, QrErrorCorrection.Medium));
             CollectionAssert.AreEqual(new[] { 6, 22, 38 }, QrCodeEncoder.AlignmentPatternPositions(7));
             Assert.AreEqual(0, QrCodeEncoder.AlignmentPatternPositions(1).Length);
@@ -50,13 +50,14 @@ namespace HydraTorrent.Tests
         public void SteamChallengeFitsASmallCode()
         {
             var m = QrCodeEncoder.Encode("https://s.team/q/1/1234567890123456789");
-            Assert.AreEqual(4 * 4 + 17, m.GetLength(0), "version 4 at level M");
+            // 38 bytes → 4 + 8 + 304 bits = 40 codewords, fits version 3-M (44).
+            Assert.AreEqual(3 * 4 + 17, m.GetLength(0), "version 3 at level M");
             // Finder pattern corners are dark, their separators light.
-            Assert.IsTrue(m[0, 0] && m[0, 32] && m[32, 0]);
+            Assert.IsTrue(m[0, 0] && m[0, 28] && m[28, 0]);
             Assert.IsFalse(m[7, 7]);
             // Timing pattern alternates.
-            for (int i = 8; i < 25; i++) Assert.AreEqual(i % 2 == 0, m[6, i]);
-            Assert.IsTrue(m[33 - 8, 8], "always-dark module");
+            for (int i = 8; i < 21; i++) Assert.AreEqual(i % 2 == 0, m[6, i]);
+            Assert.IsTrue(m[29 - 8, 8], "always-dark module");
         }
 
         [TestMethod]
