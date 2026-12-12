@@ -268,7 +268,19 @@ namespace HydraTorrent.Services
 
                     if (item.GameId.HasValue)
                     {
-                        if (!string.IsNullOrEmpty(item.DownloadPath))
+                        if (torrent.Kind == DownloadKind.Steam)
+                        {
+                            // Aurelia installed it into a Steam library: record the folder, launch goes through Aurelia.
+                            try
+                            {
+                                await _plugin.FinishSteamOperationAsync(item, torrent);
+                            }
+                            catch (Exception ex)
+                            {
+                                HydraTorrent.logger.Error(ex, $"Steam post-install failed: {item.Name}");
+                            }
+                        }
+                        else if (!string.IsNullOrEmpty(item.DownloadPath))
                         {
                             try
                             {
@@ -304,8 +316,8 @@ namespace HydraTorrent.Services
                         }
                     }
 
-                    // Direct downloads have nothing to seed; torrents follow the seeding setting.
-                    if (!settings.KeepSeedingAfterDownload || torrent.Kind == DownloadKind.Direct)
+                    // Direct and Steam downloads have nothing to seed; torrents follow the seeding setting.
+                    if (!settings.KeepSeedingAfterDownload || torrent.Kind != DownloadKind.Torrent)
                     {
                         await RemoveTorrentFromClientAsync(item.TorrentHash);
                         item.IsRemovedFromClient = true;

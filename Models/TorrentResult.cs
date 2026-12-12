@@ -39,6 +39,14 @@ namespace HydraTorrent.Models
         /// <summary>"Torrent" or "Direct" (the option picked at install time).</summary>
         public string ChosenMethod { get; set; }
 
+        /// <summary>
+        /// Set when this entry is the user's own Steam copy, installed, launched and removed through Aurelia.
+        /// </summary>
+        public int? SteamAppId { get; set; }
+
+        [JsonIgnore]
+        public bool IsSteamBacked => SteamAppId.HasValue && SteamAppId.Value > 0;
+
         /// <summary>Version parsed from the title ("v1.2.3 · Build 456"), for display.</summary>
         public string Version { get; set; }
 

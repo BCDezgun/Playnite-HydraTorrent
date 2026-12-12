@@ -29,7 +29,139 @@ namespace HydraTorrent
             LoadSources();
             CheckWebView2Status();
             ShowEngineStatus();
+            _ = RefreshSteamStatusAsync();
         }
+
+        // ────────────────────────────────────────────────────────────────
+        // Steam (Aurelia)
+        // ────────────────────────────────────────────────────────────────
+
+        private static readonly System.Windows.Media.Brush Good =
+            new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(46, 204, 113));
+
+        private async Task RefreshSteamStatusAsync()
+        {
+            var plugin = HydraTorrent.Instance;
+            if (plugin == null) return;
+            var cli = plugin.CreateAurelia();
+            bool managed = string.IsNullOrWhiteSpace(viewModel.Settings.AureliaPath);
+
+            txtSteamClientStatus.Text = ResourceProvider.GetString(Services.Steam.AureliaCli.IsSteamClientInstalled()
+                ? "LOC_HydraTorrent_SteamClientFound" : "LOC_HydraTorrent_SteamClientMissing");
+
+            if (!cli.IsAvailable)
+            {
+                txtAureliaStatus.Text = ResourceProvider.GetString("LOC_HydraTorrent_SteamAureliaMissing");
+                txtAureliaStatus.Foreground = System.Windows.Media.Brushes.Orange;
+                btnDownloadAurelia.Visibility = managed ? Visibility.Visible : Visibility.Collapsed;
+                txtSteamAccount.Text = "";
+                btnSteamSignIn.IsEnabled = btnSteamSignOut.IsEnabled = false;
+                return;
+            }
+
+            bool current = !managed || await Task.Run(() =>
+                Services.Steam.AureliaInstaller.IsManagedCopyCurrent(plugin.GetPluginUserDataPath()));
+            txtAureliaStatus.Text = string.Format(ResourceProvider.GetString(managed
+                    ? "LOC_HydraTorrent_SteamAureliaManaged" : "LOC_HydraTorrent_SteamAureliaCustom"),
+                Services.Steam.AureliaInstaller.PinnedVersion, cli.ExePath);
+            txtAureliaStatus.Foreground = current ? Good : System.Windows.Media.Brushes.Orange;
+            btnDownloadAurelia.Visibility = managed && !current ? Visibility.Visible : Visibility.Collapsed;
+
+            txtSteamAccount.Text = ResourceProvider.GetString("LOC_HydraTorrent_SteamChecking");
+            try
+            {
+                var health = await Task.Run(() => cli.GetHealthAsync());
+                txtSteamAccount.Text = health.LoggedIn
+                    ? string.Format(ResourceProvider.GetString("LOC_HydraTorrent_SteamSignedInAs"), health.Account ?? health.SteamId)
+                    : ResourceProvider.GetString("LOC_HydraTorrent_SteamSignedOut");
+                txtSteamAccount.Foreground = health.LoggedIn ? Good : System.Windows.Media.Brushes.Orange;
+                btnSteamSignIn.IsEnabled = true;
+                btnSteamSignOut.IsEnabled = health.LoggedIn;
+            }
+            catch (Exception ex)
+            {
+                txtSteamAccount.Text = ex.Message;
+                txtSteamAccount.Foreground = System.Windows.Media.Brushes.OrangeRed;
+            }
+        }
+
+        private async void BtnDownloadAurelia_Click(object sender, RoutedEventArgs e)
+        {
+            var plugin = HydraTorrent.Instance;
+            if (plugin == null) return;
+            btnDownloadAurelia.IsEnabled = false;
+            try
+            {
+                var progress = new Progress<double>(p => txtAureliaStatus.Text = string.Format(
+                    ResourceProvider.GetString("LOC_HydraTorrent_SteamAureliaDownloading"), (p * 100).ToString("F0")));
+                await Task.Run(() => Services.Steam.AureliaInstaller.DownloadAsync(plugin.GetPluginUserDataPath(), progress));
+            }
+            catch (Exception ex)
+            {
+                HydraTorrent.logger.Error(ex, "[Steam] Aurelia download failed");
+                API.Instance.Dialogs.ShowErrorMessage(ex.Message, ResourceProvider.GetString("LOC_HydraTorrent_Error"));
+            }
+            finally
+            {
+                btnDownloadAurelia.IsEnabled = true;
+                await RefreshSteamStatusAsync();
+            }
+        }
+
+        private void BrowseAurelia_Click(object sender, RoutedEventArgs e)
+        {
+            var path = API.Instance.Dialogs.SelectFile("aurelia|aurelia*.exe|*.exe|*.exe");
+            if (string.IsNullOrEmpty(path)) return;
+            viewModel.Settings.AureliaPath = path;
+            txtAureliaPath.Text = path;
+            _ = RefreshSteamStatusAsync();
+        }
+
+        private void AureliaPath_LostFocus(object sender, RoutedEventArgs e) => _ = RefreshSteamStatusAsync();
+
+        private void BrowseSteamLibrary_Click(object sender, RoutedEventArgs e)
+        {
+            var path = API.Instance.Dialogs.SelectFolder();
+            if (string.IsNullOrEmpty(path)) return;
+            viewModel.Settings.SteamLibraryPath = path;
+            txtSteamLibrary.Text = path;
+        }
+
+        private async void BtnSteamSignIn_Click(object sender, RoutedEventArgs e)
+        {
+            var plugin = HydraTorrent.Instance;
+            if (plugin == null) return;
+            var view = new Views.SteamLoginView(plugin.CreateAurelia());
+            var window = API.Instance.Dialogs.CreateWindow(new WindowCreationOptions { ShowMinimizeButton = false, ShowMaximizeButton = false });
+            window.Title = ResourceProvider.GetString("LOC_HydraTorrent_SteamLoginTitle");
+            window.Content = view;
+            window.SizeToContent = SizeToContent.WidthAndHeight;
+            window.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            view.RequestClose += () => window.Dispatcher.Invoke(window.Close);
+            window.ShowDialog();
+            plugin.ForgetOwnedSteamApps();
+            await RefreshSteamStatusAsync();
+        }
+
+        private async void BtnSteamSignOut_Click(object sender, RoutedEventArgs e)
+        {
+            var plugin = HydraTorrent.Instance;
+            if (plugin == null) return;
+            btnSteamSignOut.IsEnabled = false;
+            try
+            {
+                var r = await Task.Run(() => plugin.CreateAurelia().LogoutAsync());
+                if (!r.Ok && r.Error != null) txtSteamAccount.Text = r.Error.ToString();
+            }
+            catch (Exception ex)
+            {
+                txtSteamAccount.Text = ex.Message;
+            }
+            plugin.ForgetOwnedSteamApps();
+            await RefreshSteamStatusAsync();
+        }
+
+        private void BtnSteamRefresh_Click(object sender, RoutedEventArgs e) => _ = RefreshSteamStatusAsync();
 
         // ────────────────────────────────────────────────────────────────
         // Download engine status

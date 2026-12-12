@@ -192,6 +192,13 @@ namespace HydraTorrent.Services
             }
         }
 
+        /// <summary>Applies Steam metadata for a known app id (no name search).</summary>
+        public Task<bool> ApplyMetadataForAppIdAsync(Game game, int appId)
+        {
+            if (game == null || appId <= 0) return Task.FromResult(false);
+            return ApplySteamMetadataAsync(game, appId);
+        }
+
         private async Task<int> FindSteamAppIdAsync(string query)
         {
             try

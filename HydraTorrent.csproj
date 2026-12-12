@@ -162,6 +162,17 @@
     </Compile>
     <Compile Include="HydraTorrentClient.cs" />
     <Compile Include="HydraTorrent.cs" />
+    <Compile Include="HydraTorrent.Steam.cs" />
+    <Compile Include="Services\CatalogueFormatting.cs" />
+    <Compile Include="Services\SteamAppDetailsService.cs" />
+    <Compile Include="Services\Steam\AureliaCli.cs" />
+    <Compile Include="Services\Steam\AureliaInstaller.cs" />
+    <Compile Include="Services\Steam\AureliaJson.cs" />
+    <Compile Include="Services\Steam\QrCodeEncoder.cs" />
+    <Compile Include="Services\Downloads\SteamDownloader.cs" />
+    <Compile Include="Views\SteamLoginView.xaml.cs">
+      <DependentUpon>SteamLoginView.xaml</DependentUpon>
+    </Compile>
     <Compile Include="HydraTorrentSettings.cs" />
     <Compile Include="HydraTorrentSettingsView.xaml.cs">
       <DependentUpon>HydraTorrentSettingsView.xaml</DependentUpon>
@@ -264,6 +275,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Views\CatalogueView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\SteamLoginView.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

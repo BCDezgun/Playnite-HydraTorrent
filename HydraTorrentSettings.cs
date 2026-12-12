@@ -218,6 +218,27 @@ namespace HydraTorrent
         }
 
         // ────────────────────────────────────────────────────────────────
+        // Steam without the Steam client (Aurelia), opt-in
+        // ────────────────────────────────────────────────────────────────
+        private bool enableSteamBackend = false;
+        private string aureliaPath = "";
+        private string steamLibraryPath = "";
+
+        /// <summary>Install, update, verify, launch and uninstall owned Steam games through Aurelia.</summary>
+        public bool EnableSteamBackend { get => enableSteamBackend; set => SetValue(ref enableSteamBackend, value); }
+
+        /// <summary>A user-supplied aurelia.exe; empty uses the pinned copy the plugin downloads.</summary>
+        public string AureliaPath { get => aureliaPath; set => SetValue(ref aureliaPath, value ?? ""); }
+
+        /// <summary>Steam library root to install into (holds "steamapps"); empty uses Aurelia's default.</summary>
+        public string SteamLibraryPath { get => steamLibraryPath; set => SetValue(ref steamLibraryPath, value ?? ""); }
+
+        private int steamLaunchModeIndex = 0;
+
+        /// <summary>Index into <see cref="Services.Steam.SteamLaunchMode"/> (bound to a ComboBox).</summary>
+        public int SteamLaunchModeIndex { get => steamLaunchModeIndex; set => SetValue(ref steamLaunchModeIndex, value); }
+
+        // ────────────────────────────────────────────────────────────────
         // Discord Rich Presence
         // ────────────────────────────────────────────────────────────────
         private bool enableDiscordRichPresence = false;

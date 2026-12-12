@@ -135,7 +135,11 @@ namespace HydraTorrent.Views
 
             DataContext = this;
             catalogueView = new CatalogueView();
-            catalogueView.Initialize(_scraperService, OpenInSearch);
+            if (_plugin.IsSteamBackendReady)
+                catalogueView.Initialize(_scraperService, OpenInSearch, InstallFromCatalogueAsync,
+                    () => _plugin.GetOwnedSteamLibraryAsync());
+            else
+                catalogueView.Initialize(_scraperService, OpenInSearch);
             catalogueHost.Content = catalogueView;
             InitDownloadManager();
             UpdateQueueUI();
@@ -2161,6 +2165,21 @@ namespace HydraTorrent.Views
                     }
                 }
             }
+        }
+
+        /// <summary>"Install with Steam" in the catalogue: add the owned game to the library and queue it.</summary>
+        private async Task InstallFromCatalogueAsync(Services.CatalogueEntry entry)
+        {
+            var game = _plugin.ImportSteamGame(entry.AppId, entry.Name);
+            if (game == null) return;
+            PlayniteApi.MainView.SelectGame(game.Id);
+            if (game.IsInstalled)
+            {
+                PlayniteApi.Dialogs.ShowMessage(
+                    string.Format(ResourceProvider.GetString("LOC_HydraTorrent_SteamAlreadyInstalled"), game.Name), "Steam");
+                return;
+            }
+            await _plugin.QueueSteamOperationAsync(game, entry.AppId, Services.Downloads.SteamOperation.Install);
         }
 
         private string CleanGameName(string rawName)

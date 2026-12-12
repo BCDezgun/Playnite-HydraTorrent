@@ -23,7 +23,7 @@ using System.Reflection;
 
 namespace HydraTorrent
 {
-    public class HydraTorrent : LibraryPlugin
+    public partial class HydraTorrent : LibraryPlugin
     {
         public static readonly ILogger logger = LogManager.GetLogger();
         public static HydraTorrent Instance { get; private set; }
@@ -84,7 +84,8 @@ namespace HydraTorrent
             _downloads = new DownloadManager(
                 Path.Combine(GetPluginUserDataPath(), "Engine"),
                 DownloadEngineOptions.From(settings.Settings),
-                logger);
+                logger,
+                GetAurelia);
             _scraperService = new ScraperService(settings.Settings);
 
             _services = new ServiceContainer();
@@ -396,10 +397,12 @@ namespace HydraTorrent
             if (args.Game.PluginId != Id) yield break;
 
             var torrentData = GetHydraData(args.Game);
-            if (torrentData != null)
-            {
+            if (torrentData == null) yield break;
+
+            if (torrentData.IsSteamBacked)
+                yield return new SteamInstallController(args.Game, this, torrentData.SteamAppId.Value);
+            else
                 yield return new HydraInstallController(args.Game, this, torrentData);
-            }
         }
 
         public async void InstallGame(Game game, TorrentResult torrentData, Action<bool> onResult = null)
@@ -454,14 +457,23 @@ namespace HydraTorrent
                 torrentData.GameName = game.Name;
 
                 var qb = settings.Settings;
-                string finalPath = (qb.UseDefaultDownloadPath == false || string.IsNullOrEmpty(qb.DefaultDownloadPath))
-                    ? ShowCustomInstallPathDialog(game.Name)
-                    : qb.DefaultDownloadPath;
-
-                if (string.IsNullOrEmpty(finalPath))
+                string finalPath;
+                if (option.Method == DownloadMethod.Steam)
                 {
-                    logger.Warn($"Путь установки не выбран для: {game.Name}");
-                    return;
+                    // Steam games go into a Steam library (Aurelia's default when none is set): no folder prompt.
+                    finalPath = qb.SteamLibraryPath ?? "";
+                }
+                else
+                {
+                    finalPath = (qb.UseDefaultDownloadPath == false || string.IsNullOrEmpty(qb.DefaultDownloadPath))
+                        ? ShowCustomInstallPathDialog(game.Name)
+                        : qb.DefaultDownloadPath;
+
+                    if (string.IsNullOrEmpty(finalPath))
+                    {
+                        logger.Warn($"Путь установки не выбран для: {game.Name}");
+                        return;
+                    }
                 }
 
                 torrentData.DownloadPath = finalPath;
@@ -622,7 +634,8 @@ namespace HydraTorrent
                 return item.TorrentHash;
 
             var uris = item.EffectiveDownloadUris;
-            if (uris.Count == 0 || string.IsNullOrEmpty(item.DownloadPath))
+            bool steam = uris.Count > 0 && SteamDownloader.IsSteamUri(uris[0]);   // an empty path = Aurelia's library
+            if (uris.Count == 0 || (!steam && string.IsNullOrEmpty(item.DownloadPath)))
                 return item.TorrentHash;
 
             try

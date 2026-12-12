@@ -7,7 +7,9 @@ namespace HydraTorrent.Services.Downloads
     public enum DownloadKind
     {
         Torrent,
-        Direct
+        Direct,
+        /// <summary>A Steam install/update/verify run through Aurelia.</summary>
+        Steam
     }
 
     public enum DownloadState

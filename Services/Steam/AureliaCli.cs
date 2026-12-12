@@ -10,6 +10,17 @@ using System.Threading.Tasks;
 
 namespace HydraTorrent.Services.Steam
 {
+    /// <summary>How Steam games are launched.</summary>
+    public enum SteamLaunchMode
+    {
+        /// <summary>Use the Steam client for online features when one is installed, else run standalone.</summary>
+        Automatic = 0,
+        /// <summary>Never involve a Steam client (offline / single-player; Steamworks online features unavailable).</summary>
+        Standalone = 1,
+        /// <summary>Bridge to the installed Steam client so Steamworks online and P2P multiplayer work.</summary>
+        HostSteam = 2
+    }
+
     /// <summary>What one Aurelia run produced.</summary>
     public class AureliaRunResult
     {
@@ -373,9 +384,51 @@ namespace HydraTorrent.Services.Steam
 
         // ── Launch ─────────────────────────────────────────────────────────
 
+        /// <summary>
+        /// The mode to actually use: bridging needs an installed Steam client, so without one the launch
+        /// falls back to standalone. Automatic leaves the choice to Aurelia (standalone, except games that
+        /// require the client, such as Family-Shared ones).
+        /// </summary>
+        public static SteamLaunchMode EffectiveLaunchMode(SteamLaunchMode configured, bool steamInstalled) =>
+            configured == SteamLaunchMode.HostSteam && !steamInstalled ? SteamLaunchMode.Standalone : configured;
+
+        /// <summary>The play arguments for a launch mode (see <see cref="SteamLaunchMode"/>).</summary>
+        public static List<string> BuildPlayArgs(int appId, SteamLaunchMode mode)
+        {
+            var args = new List<string> { "play", Id(appId) };
+            switch (mode)
+            {
+                case SteamLaunchMode.Standalone:
+                    args.AddRange(new[] { "--steam-mode", "none" });   // no Steam client at all
+                    break;
+                case SteamLaunchMode.HostSteam:
+                    args.Add("--steam");                               // bridge to the installed client (started silently)
+                    break;
+            }
+            return args;
+        }
+
         /// <summary>Starts the game and waits until it exits (Aurelia's <c>play</c> blocks for the session).</summary>
-        public Task<AureliaRunResult> PlayAsync(int appId, Action<Process> onStarted, CancellationToken ct = default) =>
-            RunAsync(new[] { "play", Id(appId) }, ct: ct, onStarted: onStarted);
+        public Task<AureliaRunResult> PlayAsync(int appId, Action<Process> onStarted, CancellationToken ct = default,
+            SteamLaunchMode mode = SteamLaunchMode.Automatic) =>
+            RunAsync(BuildPlayArgs(appId, mode), ct: ct, onStarted: onStarted);
+
+        /// <summary>True if a Steam client is installed for this user (needed for <see cref="SteamLaunchMode.HostSteam"/>).</summary>
+        public static bool IsSteamClientInstalled()
+        {
+            try
+            {
+                using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam"))
+                {
+                    var exe = key?.GetValue("SteamExe") as string;
+                    return !string.IsNullOrEmpty(exe) && File.Exists(exe.Replace('/', '\\'));
+                }
+            }
+            catch
+            {
+                return false;
+            }
+        }
 
         public Task<AureliaRunResult> StopGameAsync(int appId, bool force = false)
         {

@@ -185,6 +185,82 @@
                      ToolTip="SteamGridDB API key"/>
 
             <!-- ═══════════════════════════════════════════════════════════
+                 Steam without the Steam client (Aurelia), opt-in
+                 ═══════════════════════════════════════════════════════════ -->
+            <Separator Margin="0,15,0,15"/>
+
+            <TextBlock Text="{DynamicResource LOC_HydraTorrent_SteamSettings}" FontWeight="Bold" FontSize="16" Margin="0,0,0,6"/>
+            <TextBlock Text="{DynamicResource LOC_HydraTorrent_SteamSettingsDesc}" FontSize="12" Foreground="#888"
+                       TextWrapping="Wrap" Margin="0,0,0,10"/>
+
+            <CheckBox x:Name="ChkSteamBackend" Content="{DynamicResource LOC_HydraTorrent_SteamEnable}"
+                      IsChecked="{Binding Settings.EnableSteamBackend}" Margin="0,0,0,10"/>
+
+            <StackPanel IsEnabled="{Binding IsChecked, ElementName=ChkSteamBackend}" Margin="20,0,0,0">
+                <!-- Aurelia binary -->
+                <TextBlock x:Name="txtAureliaStatus" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                    <Button x:Name="btnDownloadAurelia" Content="{DynamicResource LOC_HydraTorrent_SteamDownloadAurelia}"
+                            Padding="12,4" Click="BtnDownloadAurelia_Click"/>
+                    <TextBlock VerticalAlignment="Center" Margin="10,0,0,0" FontSize="11">
+                        <Hyperlink NavigateUri="https://github.com/Drackrath/Aurelia" RequestNavigate="SteamGridDbLink_RequestNavigate">
+                            github.com/Drackrath/Aurelia
+                        </Hyperlink>
+                    </TextBlock>
+                </StackPanel>
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="160"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{DynamicResource LOC_HydraTorrent_SteamCustomAurelia}" VerticalAlignment="Center"/>
+                    <TextBox x:Name="txtAureliaPath" Grid.Column="1" Text="{Binding Settings.AureliaPath}" LostFocus="AureliaPath_LostFocus"/>
+                    <Button Grid.Column="2" Content="{DynamicResource LOC_HydraTorrent_Browse}" Margin="5,0,0,0" Padding="10,2"
+                            Click="BrowseAurelia_Click"/>
+                </Grid>
+
+                <!-- Account -->
+                <TextBlock x:Name="txtSteamAccount" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                    <Button x:Name="btnSteamSignIn" Content="{DynamicResource LOC_HydraTorrent_SteamSignIn}" Padding="12,4"
+                            Click="BtnSteamSignIn_Click"/>
+                    <Button x:Name="btnSteamSignOut" Content="{DynamicResource LOC_HydraTorrent_SteamSignOut}" Padding="12,4"
+                            Margin="8,0,0,0" Click="BtnSteamSignOut_Click"/>
+                    <Button Content="{DynamicResource LOC_HydraTorrent_SteamRefresh}" Padding="12,4" Margin="8,0,0,0"
+                            Click="BtnSteamRefresh_Click"/>
+                </StackPanel>
+
+                <!-- Where games go -->
+                <Grid Margin="0,0,0,4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="160"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{DynamicResource LOC_HydraTorrent_SteamLibrary}" VerticalAlignment="Center"/>
+                    <TextBox x:Name="txtSteamLibrary" Grid.Column="1" Text="{Binding Settings.SteamLibraryPath}"/>
+                    <Button Grid.Column="2" Content="{DynamicResource LOC_HydraTorrent_Browse}" Margin="5,0,0,0" Padding="10,2"
+                            Click="BrowseSteamLibrary_Click"/>
+                </Grid>
+                <TextBlock Text="{DynamicResource LOC_HydraTorrent_SteamLibraryDesc}" FontSize="11" Foreground="#888"
+                           TextWrapping="Wrap" Margin="160,0,0,12"/>
+
+                <!-- How games start -->
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                    <TextBlock Text="{DynamicResource LOC_HydraTorrent_SteamLaunchMode}" VerticalAlignment="Center" Width="160"/>
+                    <ComboBox Width="280" SelectedIndex="{Binding Settings.SteamLaunchModeIndex}">
+                        <ComboBoxItem Content="{DynamicResource LOC_HydraTorrent_SteamLaunchAuto}"/>
+                        <ComboBoxItem Content="{DynamicResource LOC_HydraTorrent_SteamLaunchStandalone}"/>
+                        <ComboBoxItem Content="{DynamicResource LOC_HydraTorrent_SteamLaunchHost}"/>
+                    </ComboBox>
+                </StackPanel>
+                <TextBlock x:Name="txtSteamClientStatus" FontSize="11" Foreground="#888" TextWrapping="Wrap" Margin="160,0,0,4"/>
+                <TextBlock Text="{DynamicResource LOC_HydraTorrent_SteamLaunchModeDesc}" FontSize="11" Foreground="#888"
+                           TextWrapping="Wrap" Margin="160,0,0,0"/>
+            </StackPanel>
+
+            <!-- ═══════════════════════════════════════════════════════════
                  Discord Rich Presence
                  ═══════════════════════════════════════════════════════════ -->
             <Separator Margin="0,15,0,15"/>

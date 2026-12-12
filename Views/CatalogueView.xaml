@@ -3,315 +3,635 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-             mc:Ignorable="d" d:DesignHeight="700" d:DesignWidth="1200">
+             mc:Ignorable="d" d:DesignHeight="760" d:DesignWidth="1400"
+             SizeChanged="Catalogue_SizeChanged">
+    <!--
+        Store-style catalogue: a header band with search, sort and view switch; active filters as chips;
+        a "Narrow by" rail on the left; results as rows or tiles in the middle; and a details pane on the
+        right for the selected game (description, screenshots, where to get it).
+    -->
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="CatBoolToVis"/>
-        <Style x:Key="CatSectionTitle" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="FontSize" Value="16"/>
+
+        <SolidColorBrush x:Key="CatAccent" Color="#2ECC71"/>
+        <SolidColorBrush x:Key="CatAccentSoft" Color="#332ECC71"/>
+        <SolidColorBrush x:Key="CatSurface" Color="#12FFFFFF"/>
+        <SolidColorBrush x:Key="CatSurfaceHover" Color="#1FFFFFFF"/>
+        <SolidColorBrush x:Key="CatLine" Color="#1AFFFFFF"/>
+        <SolidColorBrush x:Key="CatText" Color="#F2FFFFFF"/>
+        <SolidColorBrush x:Key="CatMutedText" Color="#99FFFFFF"/>
+        <SolidColorBrush x:Key="CatFaintText" Color="#66FFFFFF"/>
+
+        <Style x:Key="CatMuted" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource CatMutedText}"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+        <Style x:Key="CatRailHeader" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource CatMutedText}"/>
+            <Setter Property="FontSize" Value="11"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Margin" Value="0,0,0,8"/>
         </Style>
-        <Style x:Key="CatMuted" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#99FFFFFF"/>
-            <Setter Property="FontSize" Value="13"/>
+        <Style x:Key="CatPaneHeader" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource CatMutedText}"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,14,0,6"/>
         </Style>
-        <Style x:Key="CatRoundBox" TargetType="TextBox">
-            <Setter Property="Background" Value="Transparent"/>
+
+        <Style x:Key="CatBox" TargetType="TextBox">
+            <Setter Property="Background" Value="#0DFFFFFF"/>
             <Setter Property="Foreground" Value="White"/>
-            <Setter Property="BorderBrush" Value="#66FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#33FFFFFF"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
-            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="Padding" Value="8,0"/>
             <Setter Property="CaretBrush" Value="White"/>
         </Style>
-        <Style x:Key="CatPanel" TargetType="Border">
-            <Setter Property="Background" Value="#14FFFFFF"/>
-            <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="Padding" Value="14"/>
-            <Setter Property="Margin" Value="0,0,0,12"/>
-        </Style>
-        <Style x:Key="CatGreenButton" TargetType="Button">
-            <Setter Property="Foreground" Value="White"/>
+
+        <!-- Flat buttons: primary (accent fill), ghost (outline), icon (glyph only) -->
+        <Style x:Key="CatPrimaryButton" TargetType="Button">
+            <Setter Property="Foreground" Value="#0B1A10"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="bd" Background="#2ECC71" CornerRadius="18" Padding="22,8">
+                        <Border x:Name="bd" Background="{StaticResource CatAccent}" CornerRadius="4" Padding="16,8">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="#27AE60"/>
+                                <Setter TargetName="bd" Property="Background" Value="#3EDC81"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="bd" Property="Opacity" Value="0.5"/>
+                                <Setter TargetName="bd" Property="Opacity" Value="0.45"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="CatGhostButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{StaticResource CatText}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" Background="Transparent" BorderBrush="#40FFFFFF" BorderThickness="1"
+                                CornerRadius="4" Padding="14,7">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="{StaticResource CatSurfaceHover}"/>
+                                <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource CatAccent}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="CatIconButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{StaticResource CatMutedText}"/>
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Width" Value="34"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" Background="Transparent" CornerRadius="4">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="{StaticResource CatSurfaceHover}"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                            <Trigger Property="Tag" Value="Active">
+                                <Setter TargetName="bd" Property="Background" Value="{StaticResource CatAccentSoft}"/>
+                                <Setter Property="Foreground" Value="{StaticResource CatAccent}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="CatLinkButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{StaticResource CatAccent}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <ContentPresenter VerticalAlignment="Center"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Small pill: genres on rows, tags in the pane -->
+        <DataTemplate x:Key="CatPill">
+            <Border Background="#16FFFFFF" CornerRadius="3" Padding="7,2" Margin="0,0,5,4">
+                <TextBlock Text="{Binding}" Foreground="#CCFFFFFF" FontSize="11"/>
+            </Border>
+        </DataTemplate>
+        <!-- Where a release is available -->
+        <DataTemplate x:Key="CatSourcePill">
+            <Border BorderBrush="#802ECC71" BorderThickness="1" CornerRadius="3" Padding="7,1" Margin="0,0,5,4">
+                <TextBlock Text="{Binding}" Foreground="#B9F5D0" FontSize="11"/>
+            </Border>
+        </DataTemplate>
+        <ItemsPanelTemplate x:Key="CatWrap">
+            <WrapPanel/>
+        </ItemsPanelTemplate>
+
+        <!-- "In your Steam library" marker -->
+        <DataTemplate x:Key="CatOwnedBadge">
+            <Border Background="#2A5B8DEF" BorderBrush="#5B8DEF" BorderThickness="1" CornerRadius="3" Padding="6,1">
+                <TextBlock Text="{DynamicResource LOC_HydraTorrent_CatalogueOwnedBadge}" Foreground="#C9DAFF" FontSize="11"/>
+            </Border>
+        </DataTemplate>
+
+        <!-- Results: one wide row per game -->
+        <DataTemplate x:Key="CatRowTemplate">
+            <Grid Height="96" Background="Transparent">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="196"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="110"/>
+                    <ColumnDefinition Width="150"/>
+                </Grid.ColumnDefinitions>
+                <Border Margin="8" CornerRadius="3" Background="#22000000" ClipToBounds="True">
+                    <Image Source="{Binding Cover}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+                </Border>
+                <StackPanel Grid.Column="1" Margin="8,10,12,6" VerticalAlignment="Center">
+                    <DockPanel LastChildFill="True">
+                        <ContentControl DockPanel.Dock="Right" ContentTemplate="{StaticResource CatOwnedBadge}" Margin="8,0,0,0"
+                                        VerticalAlignment="Center"
+                                        Visibility="{Binding IsOwned, Converter={StaticResource CatBoolToVis}}"/>
+                        <TextBlock Text="{Binding Name}" Foreground="{StaticResource CatText}" FontSize="15" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis"/>
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding GenreList}" ItemTemplate="{StaticResource CatPill}"
+                                  ItemsPanel="{StaticResource CatWrap}" Margin="0,6,0,0" MaxHeight="22" ClipToBounds="True"/>
+                    <Grid Margin="0,2,0,0">
+                        <ItemsControl ItemsSource="{Binding Sources}" ItemTemplate="{StaticResource CatSourcePill}"
+                                      ItemsPanel="{StaticResource CatWrap}" MaxHeight="22" ClipToBounds="True"/>
+                        <TextBlock Text="{Binding SourcesNote}" Foreground="{StaticResource CatFaintText}" FontSize="11" FontStyle="Italic"/>
+                    </Grid>
+                </StackPanel>
+                <TextBlock Grid.Column="2" Text="{Binding ReleasedText}" Foreground="{StaticResource CatMutedText}" FontSize="12"
+                           VerticalAlignment="Center" TextAlignment="Right" Margin="0,0,16,0" TextWrapping="Wrap"/>
+                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0"
+                            Visibility="{Binding HasReview, Converter={StaticResource CatBoolToVis}}">
+                    <Border Width="4" Height="30" CornerRadius="2" Background="{Binding ToneBrush}" Margin="0,0,8,0"/>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding ReviewLabel}" Foreground="{Binding ToneBrush}" FontSize="12" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis" MaxWidth="120"/>
+                        <TextBlock Text="{Binding ReviewPercentText}" Foreground="{StaticResource CatFaintText}" FontSize="11"/>
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <!-- Results: tiles -->
+        <DataTemplate x:Key="CatTileTemplate">
+            <Grid Width="244" Margin="0,0,0,2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="114"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <Border CornerRadius="3,3,0,0" Background="#22000000" ClipToBounds="True">
+                    <Grid>
+                        <Image Source="{Binding Cover}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        <ContentControl ContentTemplate="{StaticResource CatOwnedBadge}" HorizontalAlignment="Left"
+                                        VerticalAlignment="Top" Margin="6"
+                                        Visibility="{Binding IsOwned, Converter={StaticResource CatBoolToVis}}"/>
+                    </Grid>
+                </Border>
+                <StackPanel Grid.Row="1" Margin="10,8,10,10">
+                    <TextBlock Text="{Binding Name}" Foreground="{StaticResource CatText}" FontSize="13" FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding GenresText}" Foreground="{StaticResource CatMutedText}" FontSize="11" Margin="0,2,0,0"
+                               TextTrimming="CharacterEllipsis"/>
+                    <DockPanel Margin="0,6,0,0">
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding SourceCountText}" Foreground="#B9F5D0" FontSize="11"/>
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding HasReview, Converter={StaticResource CatBoolToVis}}">
+                            <Ellipse Width="7" Height="7" Fill="{Binding ToneBrush}" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding ReviewLabel}" Foreground="{Binding ToneBrush}" FontSize="11"
+                                       TextTrimming="CharacterEllipsis" MaxWidth="130"/>
+                        </StackPanel>
+                    </DockPanel>
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <ItemsPanelTemplate x:Key="CatListPanel">
+            <VirtualizingStackPanel/>
+        </ItemsPanelTemplate>
+        <ItemsPanelTemplate x:Key="CatGridPanel">
+            <WrapPanel/>
+        </ItemsPanelTemplate>
+
+        <!-- Result container: flat surface, accent edge when selected -->
+        <Style x:Key="CatResultItem" TargetType="ListBoxItem">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="0,0,8,6"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="bd" Background="{StaticResource CatSurface}" CornerRadius="4"
+                                BorderBrush="Transparent" BorderThickness="1">
+                            <Grid>
+                                <Border x:Name="edge" Width="3" HorizontalAlignment="Left" CornerRadius="4,0,0,4"
+                                        Background="{StaticResource CatAccent}" Visibility="Collapsed"/>
+                                <ContentPresenter/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="{StaticResource CatSurfaceHover}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#24FFFFFF"/>
+                                <Setter TargetName="bd" Property="BorderBrush" Value="#552ECC71"/>
+                                <Setter TargetName="edge" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="CatBareItem" TargetType="ListBoxItem">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <ContentPresenter/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
 
-    <Grid Margin="15">
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="300"/>
-        </Grid.ColumnDefinitions>
+    <Grid>
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- Search + result count -->
-        <Grid Grid.Row="0" Grid.Column="0" Margin="0,0,15,12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
+        <!-- ══ Header band: search · sort · view ══════════════════════════════ -->
+        <Border Grid.Row="0" Padding="16,14" Margin="0,0,0,0">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="#2A2ECC71" Offset="0"/>
+                    <GradientStop Color="#145B8DEF" Offset="0.55"/>
+                    <GradientStop Color="#08FFFFFF" Offset="1"/>
+                </LinearGradientBrush>
+            </Border.Background>
             <Grid>
-                <TextBox x:Name="txtCatalogueSearch" Style="{StaticResource CatRoundBox}" Height="40" FontSize="16" Padding="15,0"
-                         TextChanged="TxtCatalogueSearch_TextChanged" KeyDown="TxtCatalogueSearch_KeyDown">
-                    <TextBox.Resources>
-                        <Style TargetType="{x:Type Border}">
-                            <Setter Property="CornerRadius" Value="20"/>
-                        </Style>
-                    </TextBox.Resources>
-                </TextBox>
-                <TextBlock Text="{DynamicResource LOC_HydraTorrent_CatalogueSearchPlaceholder}" IsHitTestVisible="False"
-                           Margin="18,0,0,0" VerticalAlignment="Center" FontSize="16" Foreground="#66FFFFFF">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Setter Property="Visibility" Value="Collapsed"/>
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding Text, ElementName=txtCatalogueSearch}" Value="">
-                                    <Setter Property="Visibility" Value="Visible"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <Button x:Name="btnToggleRail" Style="{StaticResource CatIconButton}" Content="&#xE71C;" Tag="Active"
+                        ToolTip="{DynamicResource LOC_HydraTorrent_CatalogueToggleFilters}" Margin="0,0,10,0"
+                        Click="BtnToggleRail_Click"/>
+
+                <Border Grid.Column="1" Background="#26000000" BorderBrush="#33FFFFFF" BorderThickness="1" CornerRadius="4" Height="40">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" Foreground="{StaticResource CatMutedText}"
+                                   FontSize="15" VerticalAlignment="Center" Margin="14,0,4,0"/>
+                        <TextBox x:Name="txtCatalogueSearch" Grid.Column="1" Background="Transparent" BorderThickness="0"
+                                 Foreground="White" CaretBrush="White" FontSize="15" VerticalContentAlignment="Center"
+                                 Padding="6,0" TextChanged="TxtCatalogueSearch_TextChanged" KeyDown="TxtCatalogueSearch_KeyDown"/>
+                        <TextBlock Grid.Column="1" Text="{DynamicResource LOC_HydraTorrent_CatalogueSearchPlaceholder}"
+                                   IsHitTestVisible="False" Margin="9,0,0,0" VerticalAlignment="Center" FontSize="15"
+                                   Foreground="{StaticResource CatFaintText}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Text, ElementName=txtCatalogueSearch}" Value="">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+                </Border>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                    <TextBlock Text="{DynamicResource LOC_HydraTorrent_CatalogueSortBy}" Style="{StaticResource CatMuted}"
+                               VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <ComboBox x:Name="cmbSort" Width="170" Height="34" VerticalContentAlignment="Center"
+                              SelectionChanged="CmbSort_SelectionChanged">
+                        <ComboBoxItem Content="{DynamicResource LOC_HydraTorrent_CatalogueSortPopularity}" Tag="Popularity"/>
+                        <ComboBoxItem Content="{DynamicResource LOC_HydraTorrent_CatalogueSortNewest}" Tag="Newest"/>
+                        <ComboBoxItem Content="{DynamicResource LOC_HydraTorrent_CatalogueSortTopRated}" Tag="TopRated"/>
+                        <ComboBoxItem Content="{DynamicResource LOC_HydraTorrent_CatalogueSortName}" Tag="Name"/>
+                    </ComboBox>
+                </StackPanel>
+
+                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+                    <Button x:Name="btnViewList" Style="{StaticResource CatIconButton}" Content="&#xE8FD;" Tag="Active"
+                            ToolTip="{DynamicResource LOC_HydraTorrent_CatalogueViewList}" Click="BtnViewList_Click"/>
+                    <Button x:Name="btnViewGrid" Style="{StaticResource CatIconButton}" Content="&#xF0E2;" Margin="2,0,0,0"
+                            ToolTip="{DynamicResource LOC_HydraTorrent_CatalogueViewGrid}" Click="BtnViewGrid_Click"/>
+                </StackPanel>
             </Grid>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="15,0,0,0">
-                <TextBlock Text="{DynamicResource LOC_HydraTorrent_CatalogueSortBy}" Style="{StaticResource CatMuted}"
-                           VerticalAlignment="Center" Margin="0,0,8,0"/>
-                <ComboBox x:Name="cmbSort" Width="160" Height="34" VerticalContentAlignment="Center"
-                          SelectionChanged="CmbSort_SelectionChanged">
-                    <ComboBoxItem Content="{DynamicResource LOC_HydraTorrent_CatalogueSortPopularity}" Tag="Popularity"/>
-                    <ComboBoxItem Content="{DynamicResource LOC_HydraTorrent_CatalogueSortNewest}" Tag="Newest"/>
-                    <ComboBoxItem Content="{DynamicResource LOC_HydraTorrent_CatalogueSortTopRated}" Tag="TopRated"/>
-                    <ComboBoxItem Content="{DynamicResource LOC_HydraTorrent_CatalogueSortName}" Tag="Name"/>
-                </ComboBox>
-            </StackPanel>
-        </Grid>
+        </Border>
 
-        <!-- Game list -->
-        <Grid Grid.Row="1" Grid.Column="0" Margin="0,0,15,0">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
-            </Grid.RowDefinitions>
-            <TextBlock x:Name="txtCatalogueStatus" Style="{StaticResource CatMuted}" Margin="2,0,0,8" TextTrimming="CharacterEllipsis"/>
-
-            <ListBox x:Name="lstCatalogue" Grid.Row="1" Background="Transparent" BorderThickness="0"
-                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                     VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
-                     VirtualizingPanel.ScrollUnit="Pixel"
-                     ScrollViewer.ScrollChanged="LstCatalogue_ScrollChanged">
-                <ListBox.ItemContainerStyle>
-                    <Style TargetType="ListBoxItem">
-                        <Setter Property="Padding" Value="0"/>
-                        <Setter Property="Margin" Value="0,0,6,10"/>
-                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-                        <Setter Property="Template">
-                            <Setter.Value>
-                                <ControlTemplate TargetType="ListBoxItem">
-                                    <ContentPresenter/>
-                                </ControlTemplate>
-                            </Setter.Value>
-                        </Setter>
-                    </Style>
-                </ListBox.ItemContainerStyle>
-                <ListBox.ItemTemplate>
-                    <DataTemplate>
-                        <Border x:Name="card" Background="#14FFFFFF" CornerRadius="8" BorderThickness="1" BorderBrush="#18FFFFFF"
-                                Cursor="Hand" MouseLeftButtonUp="Card_MouseLeftButtonUp"
-                                ToolTip="{DynamicResource LOC_HydraTorrent_CatalogueOpenTooltip}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="250"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <Border CornerRadius="8,0,0,8" ClipToBounds="True" Background="#22000000" Height="117">
-                                    <Image Source="{Binding Cover}" Stretch="UniformToFill" Width="250" Height="117"
-                                           RenderOptions.BitmapScalingMode="HighQuality"/>
-                                </Border>
-                                <StackPanel Grid.Column="1" Margin="18,12,14,12" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Name}" Foreground="White" FontSize="18" FontWeight="SemiBold"
-                                               TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock Text="{Binding Subtitle}" Foreground="#99FFFFFF" FontSize="13" Margin="0,3,0,0"
-                                               TextTrimming="CharacterEllipsis"/>
-                                    <ItemsControl ItemsSource="{Binding Sources}" Margin="0,8,0,0">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <WrapPanel/>
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Border BorderBrush="#55FFFFFF" BorderThickness="1" CornerRadius="5"
-                                                        Padding="9,3" Margin="0,0,7,6">
-                                                    <TextBlock Text="{Binding}" Foreground="White" FontSize="12"/>
-                                                </Border>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                    <TextBlock Text="{Binding SourcesNote}" Foreground="#77FFFFFF" FontSize="12" FontStyle="Italic"
-                                               Margin="0,8,0,0">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding SourcesNote}" Value="">
-                                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
-                                </StackPanel>
-                            </Grid>
-                        </Border>
-                        <DataTemplate.Triggers>
-                            <Trigger SourceName="card" Property="IsMouseOver" Value="True">
-                                <Setter TargetName="card" Property="Background" Value="#24FFFFFF"/>
-                                <Setter TargetName="card" Property="BorderBrush" Value="#2ECC71"/>
-                            </Trigger>
-                        </DataTemplate.Triggers>
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
-
-            <Button x:Name="btnLoadMore" Grid.Row="1" Style="{StaticResource CatGreenButton}" VerticalAlignment="Bottom"
-                    HorizontalAlignment="Center" Margin="0,0,0,12" Visibility="Collapsed" Click="BtnLoadMore_Click"
-                    Content="{DynamicResource LOC_HydraTorrent_CatalogueLoadMore}"/>
-        </Grid>
-
-        <!-- Filters sidebar -->
-        <ScrollViewer Grid.Row="0" Grid.RowSpan="2" Grid.Column="1" VerticalScrollBarVisibility="Auto">
-            <StackPanel>
-                <Border Style="{StaticResource CatPanel}">
-                    <StackPanel>
-                        <CheckBox x:Name="chkAvailableOnly" IsChecked="True" Foreground="White" FontSize="14"
-                                  Checked="Filter_Changed" Unchecked="Filter_Changed"
-                                  Content="{DynamicResource LOC_HydraTorrent_CatalogueAvailableOnly}"/>
-                        <TextBlock Text="{DynamicResource LOC_HydraTorrent_CatalogueAvailableOnlyDesc}" Style="{StaticResource CatMuted}"
-                                   FontSize="12" TextWrapping="Wrap" Margin="22,4,0,0"/>
-                    </StackPanel>
-                </Border>
-
-                <Border Style="{StaticResource CatPanel}">
-                    <StackPanel>
-                        <TextBlock Text="{DynamicResource LOC_HydraTorrent_CatalogueReleaseYear}" Style="{StaticResource CatSectionTitle}"/>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBox x:Name="txtYearFrom" Style="{StaticResource CatRoundBox}" Height="32" MaxLength="4"
-                                     PreviewTextInput="Year_PreviewTextInput" TextChanged="Year_TextChanged"/>
-                            <TextBlock Grid.Column="1" Text="–" Foreground="White" VerticalAlignment="Center" Margin="8,0"/>
-                            <TextBox x:Name="txtYearTo" Grid.Column="2" Style="{StaticResource CatRoundBox}" Height="32" MaxLength="4"
-                                     PreviewTextInput="Year_PreviewTextInput" TextChanged="Year_TextChanged"/>
-                        </Grid>
-                    </StackPanel>
-                </Border>
-
-                <!-- Genres, Tags, Download sources, Developers (FilterSection items) -->
-                <ItemsControl x:Name="lstFilterSections">
+        <!-- ══ Active filters + result count ═════════════════════════════════ -->
+        <DockPanel Grid.Row="1" Margin="16,10,16,6" LastChildFill="True">
+            <TextBlock x:Name="txtCatalogueStatus" DockPanel.Dock="Right" Style="{StaticResource CatMuted}"
+                       VerticalAlignment="Center" Margin="12,0,0,0" TextTrimming="CharacterEllipsis" MaxWidth="520"/>
+            <WrapPanel VerticalAlignment="Center">
+                <ItemsControl x:Name="lstChips" ItemsPanel="{StaticResource CatWrap}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border Style="{StaticResource CatPanel}">
-                                <StackPanel>
-                                    <DockPanel>
-                                        <!-- Clicking the header folds the section, like Hydra -->
-                                        <StackPanel Orientation="Horizontal" Background="Transparent" Cursor="Hand"
-                                                    MouseLeftButtonUp="SectionHeader_MouseLeftButtonUp">
-                                            <TextBlock x:Name="chevron" Text="&#xE70E;" FontFamily="Segoe MDL2 Assets"
-                                                       Foreground="White" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                                            <Ellipse Width="9" Height="9" Fill="{Binding Dot}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                                            <TextBlock Text="{Binding Title}" Style="{StaticResource CatSectionTitle}" Margin="0"/>
-                                            <Border x:Name="countBadge" Background="#22FFFFFF" CornerRadius="5" Padding="7,2" Margin="10,0,0,0"
-                                                    VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding CountText}" Foreground="White" FontSize="12" FontWeight="SemiBold"/>
-                                            </Border>
-                                        </StackPanel>
-                                    </DockPanel>
-                                    <StackPanel Margin="0,10,0,0"
-                                                Visibility="{Binding IsExpanded, Converter={StaticResource CatBoolToVis}}">
-                                        <DockPanel Margin="0,0,0,8">
-                                            <Button DockPanel.Dock="Right" Content="{DynamicResource LOC_HydraTorrent_CatalogueClear}"
-                                                    Click="BtnClearSection_Click" Background="Transparent" BorderThickness="0"
-                                                    Foreground="#2ECC71" Cursor="Hand" Padding="4,0" VerticalAlignment="Center"
-                                                    Visibility="{Binding HasSelection, Converter={StaticResource CatBoolToVis}}"/>
-                                            <TextBlock Text="{Binding AvailableText}" Style="{StaticResource CatMuted}" VerticalAlignment="Center"/>
-                                        </DockPanel>
-                                        <Grid Margin="0,0,0,8">
-                                            <TextBox x:Name="filterBox" Style="{StaticResource CatRoundBox}" Height="32"
-                                                     Text="{Binding FilterText, UpdateSourceTrigger=PropertyChanged}"/>
-                                            <TextBlock Text="{DynamicResource LOC_HydraTorrent_CatalogueGenreFilter}" IsHitTestVisible="False"
-                                                       Margin="12,0,0,0" VerticalAlignment="Center" Foreground="#66FFFFFF">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding Text, ElementName=filterBox}" Value="">
-                                                                <Setter Property="Visibility" Value="Visible"/>
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
-                                        </Grid>
-                                        <ListBox ItemsSource="{Binding View}" MaxHeight="320" Background="Transparent" BorderThickness="0"
-                                                 VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
-                                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                                            <ListBox.ItemContainerStyle>
-                                                <Style TargetType="ListBoxItem">
-                                                    <Setter Property="Template">
-                                                        <Setter.Value>
-                                                            <ControlTemplate TargetType="ListBoxItem">
-                                                                <ContentPresenter/>
-                                                            </ControlTemplate>
-                                                        </Setter.Value>
-                                                    </Setter>
-                                                </Style>
-                                            </ListBox.ItemContainerStyle>
-                                            <ListBox.ItemTemplate>
-                                                <DataTemplate>
-                                                    <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" Foreground="White"
-                                                              Margin="0,4" Cursor="Hand">
-                                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
-                                                    </CheckBox>
-                                                </DataTemplate>
-                                            </ListBox.ItemTemplate>
-                                        </ListBox>
-                                    </StackPanel>
+                            <Border Background="{StaticResource CatAccentSoft}" BorderBrush="#662ECC71" BorderThickness="1"
+                                    CornerRadius="12" Padding="10,2,4,2" Margin="0,2,6,2">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding Label}" Foreground="#D8F7E4" FontSize="12" VerticalAlignment="Center"/>
+                                    <Button Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Foreground="#D8F7E4"
+                                            Background="Transparent" BorderThickness="0" Cursor="Hand" Padding="6,2"
+                                            VerticalAlignment="Center" Click="Chip_Remove_Click"
+                                            ToolTip="{DynamicResource LOC_HydraTorrent_CatalogueRemoveFilter}"/>
                                 </StackPanel>
                             </Border>
-                            <DataTemplate.Triggers>
-                                <DataTrigger Binding="{Binding IsExpanded}" Value="False">
-                                    <Setter TargetName="chevron" Property="Text" Value="&#xE70D;"/>
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding HasSelection}" Value="True">
-                                    <Setter TargetName="countBadge" Property="Background" Value="#2ECC71"/>
-                                </DataTrigger>
-                            </DataTemplate.Triggers>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-            </StackPanel>
-        </ScrollViewer>
+                <Button x:Name="btnClearAll" Style="{StaticResource CatLinkButton}" Margin="4,0,0,0" VerticalAlignment="Center"
+                        Content="{DynamicResource LOC_HydraTorrent_CatalogueClearAll}" Click="BtnClearAll_Click" Visibility="Collapsed"/>
+            </WrapPanel>
+        </DockPanel>
+
+        <!-- ══ Body: rail · results · details ═══════════════════════════════ -->
+        <Grid Grid.Row="2" Margin="16,4,16,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="colRail" Width="250"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition x:Name="colPane" Width="360"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Narrow by -->
+            <ScrollViewer x:Name="railScroll" Grid.Column="0" VerticalScrollBarVisibility="Auto" Margin="0,0,14,0">
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource LOC_HydraTorrent_CatalogueNarrowBy}" Foreground="{StaticResource CatText}"
+                               FontSize="14" FontWeight="SemiBold" Margin="0,0,0,12"/>
+
+                    <Border Background="{StaticResource CatSurface}" CornerRadius="4" Padding="12" Margin="0,0,0,10">
+                        <StackPanel>
+                            <CheckBox x:Name="chkAvailableOnly" IsChecked="True" Foreground="White"
+                                      Checked="Filter_Changed" Unchecked="Filter_Changed"
+                                      Content="{DynamicResource LOC_HydraTorrent_CatalogueAvailableOnly}"/>
+                            <TextBlock Text="{DynamicResource LOC_HydraTorrent_CatalogueAvailableOnlyDesc}" Style="{StaticResource CatMuted}"
+                                       FontSize="11" TextWrapping="Wrap" Margin="20,3,0,0"/>
+
+                            <StackPanel x:Name="pnlOwnedFilter" Visibility="Collapsed" Margin="0,10,0,0">
+                                <CheckBox x:Name="chkOwnedOnly" Foreground="White"
+                                          Checked="Filter_Changed" Unchecked="Filter_Changed"
+                                          Content="{DynamicResource LOC_HydraTorrent_CatalogueOwnedOnly}"/>
+                                <TextBlock Text="{DynamicResource LOC_HydraTorrent_CatalogueOwnedOnlyDesc}" Style="{StaticResource CatMuted}"
+                                           FontSize="11" TextWrapping="Wrap" Margin="20,3,0,0"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Background="{StaticResource CatSurface}" CornerRadius="4" Padding="12" Margin="0,0,0,10">
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource LOC_HydraTorrent_CatalogueReleaseYear}" Style="{StaticResource CatRailHeader}"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="txtYearFrom" Style="{StaticResource CatBox}" Height="30" MaxLength="4"
+                                         PreviewTextInput="Year_PreviewTextInput" TextChanged="Year_TextChanged"/>
+                                <TextBlock Grid.Column="1" Text="–" Foreground="White" VerticalAlignment="Center" Margin="8,0"/>
+                                <TextBox x:Name="txtYearTo" Grid.Column="2" Style="{StaticResource CatBox}" Height="30" MaxLength="4"
+                                         PreviewTextInput="Year_PreviewTextInput" TextChanged="Year_TextChanged"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Genres, tags, sources, developers, publishers -->
+                    <ItemsControl x:Name="lstFilterSections">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{StaticResource CatSurface}" CornerRadius="4" Padding="12,10" Margin="0,0,0,10">
+                                    <StackPanel>
+                                        <DockPanel Background="Transparent" Cursor="Hand" MouseLeftButtonUp="SectionHeader_MouseLeftButtonUp">
+                                            <TextBlock x:Name="chevron" DockPanel.Dock="Right" Text="&#xE70E;" FontFamily="Segoe MDL2 Assets"
+                                                       Foreground="{StaticResource CatMutedText}" FontSize="10" VerticalAlignment="Center"/>
+                                            <Border x:Name="countBadge" DockPanel.Dock="Right" Background="#1AFFFFFF" CornerRadius="8"
+                                                    Padding="7,1" Margin="0,0,10,0" VerticalAlignment="Center">
+                                                <TextBlock x:Name="countText" Text="{Binding CountText}" Foreground="{StaticResource CatMutedText}" FontSize="11"/>
+                                            </Border>
+                                            <TextBlock Text="{Binding Title}" Foreground="{StaticResource CatText}" FontSize="13"
+                                                       FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                        <StackPanel Margin="0,10,0,0"
+                                                    Visibility="{Binding IsExpanded, Converter={StaticResource CatBoolToVis}}">
+                                            <DockPanel Margin="0,0,0,6">
+                                                <Button DockPanel.Dock="Right" Style="{StaticResource CatLinkButton}"
+                                                        Content="{DynamicResource LOC_HydraTorrent_CatalogueClear}"
+                                                        Click="BtnClearSection_Click"
+                                                        Visibility="{Binding HasSelection, Converter={StaticResource CatBoolToVis}}"/>
+                                                <TextBlock Text="{Binding AvailableText}" Style="{StaticResource CatMuted}" FontSize="11"
+                                                           VerticalAlignment="Center"/>
+                                            </DockPanel>
+                                            <Grid Margin="0,0,0,6">
+                                                <TextBox x:Name="filterBox" Style="{StaticResource CatBox}" Height="28"
+                                                         Text="{Binding FilterText, UpdateSourceTrigger=PropertyChanged}"/>
+                                                <TextBlock Text="{DynamicResource LOC_HydraTorrent_CatalogueGenreFilter}" IsHitTestVisible="False"
+                                                           Margin="10,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource CatFaintText}">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Text, ElementName=filterBox}" Value="">
+                                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </Grid>
+                                            <ListBox ItemsSource="{Binding View}" MaxHeight="260" Background="Transparent" BorderThickness="0"
+                                                     ItemContainerStyle="{StaticResource CatBareItem}"
+                                                     VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                                <ListBox.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" Foreground="White"
+                                                                  Margin="0,3" Cursor="Hand">
+                                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                                        </CheckBox>
+                                                    </DataTemplate>
+                                                </ListBox.ItemTemplate>
+                                            </ListBox>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsExpanded}" Value="False">
+                                        <Setter TargetName="chevron" Property="Text" Value="&#xE70D;"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding HasSelection}" Value="True">
+                                        <Setter TargetName="countBadge" Property="Background" Value="{StaticResource CatAccent}"/>
+                                        <Setter TargetName="countText" Property="Foreground" Value="#0B1A10"/>
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Results -->
+            <Grid Grid.Column="1">
+                <ListBox x:Name="lstCatalogue" Background="Transparent" BorderThickness="0"
+                         ItemContainerStyle="{StaticResource CatResultItem}"
+                         ItemTemplate="{StaticResource CatRowTemplate}"
+                         ItemsPanel="{StaticResource CatListPanel}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                         VirtualizingPanel.ScrollUnit="Pixel"
+                         SelectionMode="Single"
+                         SelectionChanged="LstCatalogue_SelectionChanged"
+                         MouseDoubleClick="LstCatalogue_MouseDoubleClick"
+                         KeyDown="LstCatalogue_KeyDown"
+                         ScrollViewer.ScrollChanged="LstCatalogue_ScrollChanged"/>
+
+                <Button x:Name="btnLoadMore" Style="{StaticResource CatGhostButton}" VerticalAlignment="Bottom"
+                        HorizontalAlignment="Center" Margin="0,0,0,12" Visibility="Collapsed" Click="BtnLoadMore_Click"
+                        Content="{DynamicResource LOC_HydraTorrent_CatalogueLoadMore}" Background="#CC1E1E1E"/>
+            </Grid>
+
+            <!-- Details pane -->
+            <Border x:Name="paneHost" Grid.Column="2" Margin="14,0,0,0" Background="{StaticResource CatSurface}" CornerRadius="4">
+                <Grid>
+                    <StackPanel x:Name="pnlPreviewEmpty" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24">
+                        <TextBlock Text="&#xE7B3;" FontFamily="Segoe MDL2 Assets" FontSize="34" HorizontalAlignment="Center"
+                                   Foreground="{StaticResource CatFaintText}"/>
+                        <TextBlock Text="{DynamicResource LOC_HydraTorrent_CataloguePickAGame}" Foreground="{StaticResource CatMutedText}"
+                                   TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,0"/>
+                    </StackPanel>
+
+                    <ScrollViewer x:Name="pnlPreview" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                        <StackPanel>
+                            <Border Height="168" Background="#22000000" CornerRadius="4,4,0,0" ClipToBounds="True">
+                                <Image x:Name="imgPreviewHero" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+                            </Border>
+                            <StackPanel Margin="16,12,16,16">
+                                <TextBlock x:Name="txtPreviewTitle" Foreground="White" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                <ContentControl x:Name="ctlPreviewOwned" ContentTemplate="{StaticResource CatOwnedBadge}"
+                                                HorizontalAlignment="Left" Margin="0,6,0,0" Visibility="Collapsed"/>
+
+                                <!-- Actions -->
+                                <StackPanel Margin="0,14,0,0">
+                                    <Button x:Name="btnPreviewInstall" Style="{StaticResource CatPrimaryButton}" Visibility="Collapsed"
+                                            HorizontalAlignment="Stretch" Click="BtnPreviewInstall_Click">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE896;" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                            <TextBlock Text="{DynamicResource LOC_HydraTorrent_CatalogueInstallSteam}"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Grid Margin="0,8,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="8"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Button x:Name="btnPreviewFind" Style="{StaticResource CatGhostButton}" Click="BtnPreviewFind_Click">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                <TextBlock Text="{DynamicResource LOC_HydraTorrent_CatalogueFindReleases}"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Grid.Column="2" Style="{StaticResource CatGhostButton}" Click="BtnPreviewStore_Click"
+                                                ToolTip="{DynamicResource LOC_HydraTorrent_CatalogueOpenStore}">
+                                            <TextBlock Text="&#xE8A7;" FontFamily="Segoe MDL2 Assets"/>
+                                        </Button>
+                                    </Grid>
+                                </StackPanel>
+
+                                <!-- Facts -->
+                                <Grid Margin="0,16,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="96"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="{DynamicResource LOC_HydraTorrent_CatalogueFactReviews}" Style="{StaticResource CatMuted}" Margin="0,0,0,6"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,6">
+                                        <Ellipse x:Name="dotPreviewTone" Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="txtPreviewReview" Foreground="White" FontSize="12" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <TextBlock Grid.Row="1" Text="{DynamicResource LOC_HydraTorrent_CatalogueFactReleased}" Style="{StaticResource CatMuted}" Margin="0,0,0,6"/>
+                                    <TextBlock x:Name="txtPreviewReleased" Grid.Row="1" Grid.Column="1" Foreground="White" FontSize="12" Margin="0,0,0,6"/>
+                                    <TextBlock Grid.Row="2" Text="{DynamicResource LOC_HydraTorrent_CatalogueFactDeveloper}" Style="{StaticResource CatMuted}" Margin="0,0,0,6"/>
+                                    <TextBlock x:Name="txtPreviewDeveloper" Grid.Row="2" Grid.Column="1" Foreground="White" FontSize="12"
+                                               TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                    <TextBlock Grid.Row="3" Text="{DynamicResource LOC_HydraTorrent_CatalogueFactPublisher}" Style="{StaticResource CatMuted}"/>
+                                    <TextBlock x:Name="txtPreviewPublisher" Grid.Row="3" Grid.Column="1" Foreground="White" FontSize="12" TextWrapping="Wrap"/>
+                                </Grid>
+
+                                <TextBlock x:Name="txtPreviewDescription" Foreground="#DDFFFFFF" FontSize="12.5" TextWrapping="Wrap"
+                                           LineHeight="19" Margin="0,14,0,0"/>
+
+                                <TextBlock x:Name="hdrScreenshots" Text="{DynamicResource LOC_HydraTorrent_CatalogueScreenshots}" Style="{StaticResource CatPaneHeader}"/>
+                                <ItemsControl x:Name="lstPreviewShots">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Columns="2"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Margin="0,0,6,6" CornerRadius="3" Background="#22000000" ClipToBounds="True" Cursor="Hand"
+                                                    Height="84" MouseLeftButtonUp="Screenshot_MouseLeftButtonUp"
+                                                    ToolTip="{DynamicResource LOC_HydraTorrent_CatalogueShowScreenshot}">
+                                                <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"/>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <TextBlock Text="{DynamicResource LOC_HydraTorrent_CatalogueGenres}" Style="{StaticResource CatPaneHeader}"/>
+                                <ItemsControl x:Name="lstPreviewGenres" ItemTemplate="{StaticResource CatPill}" ItemsPanel="{StaticResource CatWrap}"/>
+
+                                <TextBlock Text="{DynamicResource LOC_HydraTorrent_CatalogueWhereToGet}" Style="{StaticResource CatPaneHeader}"/>
+                                <ItemsControl x:Name="lstPreviewSources" ItemTemplate="{StaticResource CatSourcePill}" ItemsPanel="{StaticResource CatWrap}"/>
+                                <TextBlock x:Name="txtPreviewSourcesNote" Style="{StaticResource CatMuted}" FontStyle="Italic"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
     </Grid>
 </UserControl>

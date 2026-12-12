@@ -1,3 +1,4 @@
+using HydraTorrent.Services.Downloads;
 using HydraTorrent.Services.Downloads.Hosters;
 using System;
 using System.Collections.Generic;
@@ -10,7 +11,9 @@ namespace HydraTorrent.Models
     public enum DownloadMethod
     {
         Torrent,
-        Direct
+        Direct,
+        /// <summary>The user's own Steam copy, installed through Aurelia.</summary>
+        Steam
     }
 
     /// <summary>
@@ -24,7 +27,8 @@ namespace HydraTorrent.Models
         public List<string> Uris { get; set; } = new List<string>();
 
         public string Label =>
-            Method == DownloadMethod.Torrent
+            Method == DownloadMethod.Steam ? "Steam (Aurelia)"
+            : Method == DownloadMethod.Torrent
                 ? "Torrent" + (string.IsNullOrEmpty(Hoster) ? "" : $" ({Hoster})")
                 : $"{Hoster} — {Uris.Count} {(Uris.Count == 1 ? "file" : "files")}";
 
@@ -34,6 +38,14 @@ namespace HydraTorrent.Models
             if (uris == null) return result;
 
             var list = uris.Where(u => !string.IsNullOrWhiteSpace(u)).Select(u => u.Trim()).Distinct().ToList();
+
+            // A Steam link stands alone: it is the user's own copy, never mixed with a release's links.
+            var steam = list.FirstOrDefault(SteamDownloader.IsSteamUri);
+            if (steam != null)
+            {
+                result.Add(new DownloadOption { Method = DownloadMethod.Steam, Hoster = "Steam", Uris = new List<string> { steam } });
+                return result;
+            }
             var magnets = list.Where(u => u.StartsWith("magnet:", StringComparison.OrdinalIgnoreCase)).ToList();
 
             foreach (var m in magnets)
@@ -76,6 +88,7 @@ namespace HydraTorrent.Models
         public static string DescribeLinkTypes(IEnumerable<string> uris)
         {
             var options = FromUris(uris);
+            if (options.Any(o => o.Method == DownloadMethod.Steam)) return "Steam";
             bool torrent = options.Any(o => o.Method == DownloadMethod.Torrent);
             bool direct = options.Any(o => o.Method == DownloadMethod.Direct);
             if (torrent && direct) return "Torrent + Direct";
