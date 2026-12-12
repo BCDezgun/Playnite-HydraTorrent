@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Unit tests for the plugin's Steam (Aurelia) backend and catalogue helpers.
+    Build the plugin first (it is an old-style WPF project, built with MSBuild), then:
+      dotnet test Tests\HydraTorrent.Tests -nologo -v q
+    Nothing here opens a window: Aurelia is replaced by a script run windowless, and no WPF UI is created.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <IsPackable>false</IsPackable>
+    <PluginBin>$(MSBuildThisFileDirectory)..\..\bin\$(Configuration)\</PluginBin>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="MSTest.TestAdapter" Version="3.6.1" />
+    <PackageReference Include="MSTest.TestFramework" Version="3.6.1" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="HydraTorrent">
+      <HintPath>$(PluginBin)HydraTorrent.dll</HintPath>
+    </Reference>
+    <Reference Include="Playnite.SDK">
+      <HintPath>$(PluginBin)Playnite.SDK.dll</HintPath>
+    </Reference>
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>$(PluginBin)Newtonsoft.Json.dll</HintPath>
+    </Reference>
+    <Reference Include="PresentationCore" />
+    <Reference Include="PresentationFramework" />
+    <Reference Include="WindowsBase" />
+    <Reference Include="System.Net.Http" />
+    <!-- The plugin's other dependencies, so types load the same way they do in Playnite. -->
+    <None Include="$(PluginBin)*.dll" Exclude="$(PluginBin)HydraTorrent.dll;$(PluginBin)Playnite.SDK.dll;$(PluginBin)Newtonsoft.Json.dll"
+          Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="Fakes\fake-aurelia.cmd" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

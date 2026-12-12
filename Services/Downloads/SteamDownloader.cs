@@ -101,6 +101,9 @@ namespace HydraTorrent.Services.Downloads
 
         public bool IsRunning => _running;
 
+        /// <summary>How long a paused install may take to stop by itself before its process is ended.</summary>
+        public TimeSpan PauseGracePeriod { get; set; } = TimeSpan.FromSeconds(8);
+
         public Task StartAsync()
         {
             lock (_lock)
@@ -397,7 +400,7 @@ namespace HydraTorrent.Services.Downloads
                 await SafeAsync(() => cli.PauseInstallAsync(job.AppId)).ConfigureAwait(false);
 
             // `install pause` ends the running command with "cancelled"; give it a moment, then end it ourselves.
-            await Task.WhenAny(running, Task.Delay(8000)).ConfigureAwait(false);
+            await Task.WhenAny(running, Task.Delay(PauseGracePeriod)).ConfigureAwait(false);
             if (!running.IsCompleted)
             {
                 job.Cts?.Cancel();

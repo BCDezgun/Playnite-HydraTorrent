@@ -3,8 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-             mc:Ignorable="d" d:DesignHeight="760" d:DesignWidth="1400"
-             SizeChanged="Catalogue_SizeChanged">
+             mc:Ignorable="d" d:DesignHeight="760" d:DesignWidth="1400">
     <!--
         Store-style catalogue: a header band with search, sort and view switch; active filters as chips;
         a "Narrow by" rail on the left; results as rows or tiles in the middle; and a details pane on the

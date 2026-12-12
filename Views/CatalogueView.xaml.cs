@@ -405,6 +405,9 @@ namespace HydraTorrent.Views
         public CatalogueView()
         {
             InitializeComponent();
+            // Hooked here, not in XAML: a root-element handler makes the generated code name
+            // "HydraTorrent.Views", which the HydraTorrent plugin class shadows.
+            SizeChanged += Catalogue_SizeChanged;
             lstCatalogue.ItemsSource = _items;
             lstChips.ItemsSource = _chips;
 
